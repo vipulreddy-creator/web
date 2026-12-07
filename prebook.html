@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123c38">
+<title>Pre-book | Wren Electric</title>
+<meta name="description" content="A first step for people interested in the Wren prototype.">
+<link rel="preload" as="image" href="assets/wren-side.webp" fetchpriority="high">
+<link rel="stylesheet" href="wren.css">
+<script src="wren-config.js" defer></script><script src="wren.js" defer></script><meta property="og:title" content="Pre-book | Wren Electric">
+<meta property="og:description" content="A first step for people interested in the Wren prototype.">
+<meta property="og:image" content="assets/wren-side.webp">
+</head>
+<body data-page="prebook">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><a class="brand" href="index.html" aria-label="Wren Electric home">wren<span>ELECTRIC</span></a><nav class="desktop-links" aria-label="Main navigation"><a href="index.html">Home</a><a href="vehicle.html">Vehicle</a><a href="technology.html">Technology</a><a href="about.html">About</a><a href="faq.html">FAQ</a><a href="contact.html">Contact</a></nav><a class="book" aria-current="page" href="prebook.html">Pre-book Now</a><button id="menu-toggle" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu <span class="hamburger" aria-hidden="true">☰</span></button></header>
+<dialog id="menu" class="menu" aria-label="Site menu"><div class="menu-top">
+<a class="brand" href="index.html">wren<span>ELECTRIC</span></a><button id="menu-close" aria-label="Close menu">Close ×</button>
+</div>
+<div class="menu-grid">
+<nav aria-label="Main navigation"><a href="index.html">Home</a><a href="vehicle.html">Vehicle</a><a href="technology.html">Technology</a><a href="about.html">About</a><a href="faq.html">FAQ</a><a href="contact.html">Contact</a><a href="technology.html#shock">Regenerative suspension</a><a href="about.html#careers">Join the team</a><a href="vehicle.html#ownership">Service &amp; ownership</a><a href="prebook.html" aria-current="page">Pre-book Now</a></nav><a class="menu-vehicle" href="vehicle.html"><img src="assets/wren-front.webp" alt="Green and black Wren concept"><span>Small footprint. A new perspective.</span></a>
+</div>
+<p class="eyebrow">WREN ELECTRIC / MICRO-EV</p></dialog>
+<main id="main">
+<section class="page-opener"><div>
+<p class="eyebrow">WREN ELECTRIC / PRE-BOOK</p>
+<h1>Express your interest.</h1>
+<p>A first step for people interested in the Wren prototype.</p>
+</div>
+<img src="assets/wren-side.webp" alt="" fetchpriority="high"></section><div id="prebook" class="reserve-finale">
+<p class="eyebrow">PRE-BOOKING</p>
+<h2>Be among the first to reserve.</h2>
+<p>Register your interest—no payment required. An expression of interest does not guarantee an order or delivery slot.</p>
+<button class="button dark" data-enquiry="prebook">Pre-book Now</button><p class="small target-note">Specifications are design targets for the prototype and may change. Final specifications, homologation, pricing, and availability are subject to confirmation.</p>
+</div></main>
+<dialog id="enquiry-dialog" class="enquiry" aria-labelledby="form-title"><button class="close-dialog" aria-label="Close enquiry">Close ×</button><p class="eyebrow">WREN ELECTRIC</p>
+<h2 id="form-title">Start a conversation.</h2>
+<p id="form-intro">Tell us what’s on your mind.</p>
+<form method="post" id="enquiry-form" novalidate="">
+<label>Full name<input name="full_name" autocomplete="name" minlength="2" maxlength="100" required></label><label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label><label>Phone (10 digits)<input name="mobile" type="tel" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></label><label>Location or pincode<input name="city" autocomplete="address-level2" minlength="2" maxlength="100" required></label><label id="query-label">Query type<select name="query" required><option value="">Choose a topic</option>
+<option>Vehicle</option>
+<option>Technology</option>
+<option>Partnership</option>
+<option>Other</option></select></label><label id="message-label">Your message<textarea name="message" minlength="2" maxlength="2800" rows="4" required></textarea></label><label class="consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy-policy.html" target="_blank" rel="noopener">privacy notice</a> and to being contacted about my enquiry.</span></label><p class="small" id="connection-note">Demo mode. Information entered here is not sent or stored.</p>
+<button class="button dark" type="submit">Send enquiry</button><p id="form-status" role="status" aria-live="polite"></p>
+</form></dialog>
+<footer><div class="footer-top">
+<a class="brand" href="index.html">wren<span>ELECTRIC</span></a><a href="vehicle.html">Explore Wren</a><button data-enquiry="contact">Contact</button><a href="privacy-policy.html">Privacy</a><a href="terms.html">Terms</a><a href="about.html#careers">Careers</a>
+</div>
+<form method="post" class="newsletter" id="newsletter" novalidate>
+<h3>Get Wren updates in your inbox</h3>
+<label>Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><button class="button light">Subscribe</button><p>We’ll use your email only for Wren updates.</p>
+<p class="small">Demo mode. Information is not sent.</p>
+<p role="status"></p>
+</form>
+<div class="footer-word">Wren</div>
+<div class="footer-bottom">
+<span>© <span id="year">2026</span> Wren Electric</span><span>Prototype design study</span><a href="#main">Back to top</a>
+</div></footer>
+</body>
+</html>
