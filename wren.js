@@ -169,6 +169,11 @@ const enquiry = $('#enquiry-form');
 const titles = {careers:'Build with Wren.',feedback:'Share your perspective.',contact:'Contact Wren.',prebook:'Pre-book interest.'};
 let kind = 'contact';
 const demo = 'Demo mode. Your information was not sent or stored.';
+if (window.wrenForms?.intake) {
+  all('.newsletter .small').forEach(note => {
+    if (note.textContent.includes('Demo mode')) note.textContent = 'Your subscription is saved when a reference appears.';
+  });
+}
 function endpoint() {return window.wrenForms?.[kind === 'prebook' ? kind : 'contact'];}
 function fieldError(input) {
   if (input.disabled) return '';
@@ -208,7 +213,23 @@ for (const form of [enquiry,$('#newsletter')]) {
       if (message && !first) first = field;
     }
     if (first) {status.textContent='Please check the highlighted fields.';first.focus();return;}
-    if (form !== enquiry || !endpoint()) {status.textContent=demo;return;}
+    if (form !== enquiry) {
+      if (!window.wrenForms?.intake) {status.textContent=demo;return;}
+      const data = Object.fromEntries(new FormData(form));
+      const submit = form.querySelector('[type=submit]');
+      submit.disabled=true;
+      status.textContent='Sending…';
+      try {
+        const response=await fetch(window.wrenForms.intake,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'subscription',email:data.email,full_name:'',city:'',mobile:'',message:'',role_interest:'',product:'',consent:data.newsletter_consent==='on',submission_key:form.dataset.key ||= crypto.randomUUID(),website:''})});
+        const result=await response.json();
+        if (!response.ok || result.ok!==true) throw Error(result.message || 'Could not save your subscription.');
+        status.textContent='Subscribed. Your reference is '+result.reference+'.';
+        form.reset();delete form.dataset.key;
+      } catch (error) {status.textContent=error.message || 'Please try again.';}
+      finally {submit.disabled=false;}
+      return;
+    }
+    if (!endpoint()) {status.textContent=demo;return;}
     const data = Object.fromEntries(new FormData(form));
     const payload = {full_name:data.full_name.trim(),email:data.email.trim(),city:data.city.trim(),mobile:data.mobile,product_interest:'vehicle',privacy_consent:true,updates_consent:false,website:'',message:''};
     if (kind !== 'prebook') Object.assign(payload,{category:'general',company:'',submission_key:form.dataset.key ||= crypto.randomUUID(),message:'['+kind+' / '+data.query+' / '+data.city+'] '+data.message.trim()});

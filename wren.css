@@ -67,3 +67,16 @@ body{background:var(--ivory)}
 .faq-page{max-width:65rem;margin:auto!important}.contact-page{max-width:65rem}.gallery img{transition:opacity .2s}.faq-page details[open] p{animation:entry .25s}
 @media(max-width:760px){.page-opener{grid-template-columns:1fr;gap:1rem;padding:7rem 6vw 2rem}.page-opener h1{margin:.5rem 0}.page-opener img{aspect-ratio:2}.hero-copy{max-width:90%;bottom:15%;left:5%}.hero-copy h1{font-size:clamp(2.4rem,9vw,3.7rem)}.hero .hero-poster,.hero video.ready{top:0;height:68%;width:100%;object-fit:cover;object-position:52% center}.hero-shade{background:linear-gradient(0deg,#092620 0%,#092620fa 24%,#092620b0 43%,transparent 66%)}.hero-label{top:6rem}.hero-deck{max-width:34ch}.hero-actions{gap:.5rem}.hero-actions a{padding:.65rem .85rem;font-size:.85rem}.hero .play{bottom:1.2rem}.chapters{display:block}.chapter-stage{display:none}.intro .benefits article{min-height:0;padding:0 0 2.8rem}.benefits article img{display:block;width:100%;aspect-ratio:1.6;object-fit:contain;margin-bottom:1.1rem}.intro .benefits h3{font-size:2rem}.tech-scenes article{display:flex;flex-direction:column;align-items:stretch}.tech-scenes article:nth-child(even) img{order:0}.tech-scenes{gap:2rem}.tech-scenes h2{font-size:2.2rem}.spec-band dl{grid-template-columns:1fr 1fr}.reserve-finale h2{font-size:2.8rem}}
 @media(prefers-reduced-motion:reduce){.stage-image,.chapters,.stage-meter i{transition:none}}
+
+/* Product, team and career pages */
+.product-cards,.technology-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}
+.product-cards article,.technology-grid article,.team-sections>div{border:1px solid #b1c3b8;padding:clamp(1.3rem,3vw,3rem);background:#e4ebe3}
+.product-cards h2,.team-sections h2,.interest-section h2{font-size:clamp(2rem,4vw,4rem)}
+.product-cards article p{max-width:58ch}.product-cards .button{margin-top:1rem}
+.interest-section{background:#e4ebe3}.interest-section>p{max-width:60ch}
+.intake-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.5rem;max-width:52rem;margin:2rem 0}
+.intake-form label{display:block;font-weight:600}.intake-form input:not([type=checkbox]),.intake-form select,.intake-form textarea{font:inherit;display:block;width:100%;padding:.85rem;margin:.4rem 0;border:1px solid #869c8b;background:#fff;color:#14352c;border-radius:0}
+.intake-form label:has(textarea),.intake-form .consent,.intake-form [role=status]{grid-column:1/-1}.intake-form .consent{display:flex;gap:.65rem;align-items:flex-start;font-weight:400}.intake-form .consent input{margin-top:.3rem}.intake-form [role=status]{min-height:1.4rem}
+.team-sections{display:grid;gap:1.5rem}.team-sections>div{max-width:60rem}
+.car-technology{background:#edf1e9}.technology-grid article h3{font-size:1.6rem}
+@media(max-width:700px){.product-cards,.technology-grid,.intake-form{grid-template-columns:1fr}}

@@ -74,6 +74,9 @@
           <button class="nav-item" type="button" data-view="general">
             <span class="nav-icon" aria-hidden="true">·</span> General enquiries
           </button>
+          <button class="nav-item" type="button" data-view="subscriptions">Subscriptions</button>
+          <button class="nav-item" type="button" data-view="bookings">Product booking interest</button>
+          <button class="nav-item" type="button" data-view="careers">Career interest</button>
           <button class="nav-item" type="button" data-view="emails">
             <span class="nav-icon" aria-hidden="true">✉</span> Email notifications
           </button>
@@ -110,6 +113,11 @@
         </header>
 
         <main id="main-content" class="main-content">
+          <section id="intake-view" class="view-section" hidden>
+            <div class="page-heading"><div><p class="overline">FOUNDER WORKSPACE · PRIVATE</p><h1 id="intake-title">Requests</h1><p class="page-description">The latest 500 records. Only signed-in administrators can read this information.</p></div></div>
+            <p id="intake-message" role="status" aria-live="polite"></p>
+            <div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date (UTC)</th><th>Reference</th><th>Name</th><th>Email</th><th>Phone</th><th>City</th><th>Product / role</th><th>Message</th><th>Status</th><th>Save</th></tr></thead><tbody id="intake-body"></tbody></table></div>
+          </section>
           <section id="overview-view" class="view-section" aria-labelledby="page-title">
             <div class="page-heading">
               <div>
