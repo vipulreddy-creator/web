@@ -176,10 +176,12 @@ class EmailSystemTests(unittest.TestCase):
         self.assertIn("Wren Electric Vehicle", message.get_body(("html",)).get_content())
         self.assertIn("unsubscribe?", message.get_body(("plain",)).get_content())
         self.assertEqual(len(list(server.EMAIL_PREVIEW_DIR.glob("*.eml"))), 1)
-        self.assertEqual(server.EMAIL_PREVIEW_DIR.stat().st_mode & 0o777, 0o700)
+        private_dir_mode = 0o700 if os.name != "nt" else 0o777
+        private_file_mode = 0o600 if os.name != "nt" else 0o666
+        self.assertEqual(server.EMAIL_PREVIEW_DIR.stat().st_mode & 0o777, private_dir_mode)
         self.assertEqual(
             (server.EMAIL_PREVIEW_DIR / f"{events[0]['id']}.eml").stat().st_mode & 0o777,
-            0o600,
+            private_file_mode,
         )
 
     def test_waitlist_customer_journey_reaches_admin_with_notifications(self):

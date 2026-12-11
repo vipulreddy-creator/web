@@ -1,0 +1,117 @@
+/* Wren public-page polish. Load after wren.css. */
+:root {
+  --premium-ink: #0b1b17;
+  --premium-green: #103b2b;
+  --premium-paper: #f5f4ee;
+  --premium-accent: #f58b57;
+}
+
+body { background: var(--premium-paper); }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.section { padding-block: clamp(4.5rem, 9vw, 9rem); }
+.eyebrow { letter-spacing: .18em; text-transform: uppercase; }
+
+.nav {
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 4px;
+  background: rgba(245,244,238,.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 36px rgba(4,23,16,.12);
+}
+.past-top .nav { background: rgba(245,244,238,.97); }
+.desktop-links a { font-size: .85rem; font-weight: 600; }
+.desktop-links a:hover, .footer-top a:hover { text-decoration: underline; text-underline-offset: .35em; }
+.button, .book, .outline-action { border-radius: 3px; }
+
+.hero { background: var(--premium-ink); }
+.hero-shade {
+  background: linear-gradient(90deg, rgba(3,17,13,.77), rgba(3,17,13,.12) 75%),
+              linear-gradient(0deg, rgba(3,17,13,.78), transparent 58%);
+}
+.hero-copy { max-width: min(860px, 86vw); }
+.hero-copy h1 { max-width: 13ch; line-height: .96; text-shadow: 0 3px 28px rgba(0,0,0,.25); }
+.hero-deck { max-width: 54ch; color: #edf3ec; }
+.hero-actions { gap: .75rem; }
+
+.page-opener {
+  background: radial-gradient(circle at 80% 5%, #1d513d 0, #103526 43%, #091b17 100%);
+  min-height: min(720px, 78svh);
+}
+.page-opener h1 { line-height: .98; max-width: 12ch; }
+.page-opener p:last-child { color: #d6e5d9; }
+.page-opener img {
+  aspect-ratio: 1.4;
+  object-fit: contain;
+  background: #101614;
+  box-shadow: 0 25px 70px rgba(0,0,0,.22);
+}
+
+.intro, .exploration, .car-technology { background: var(--premium-paper); }
+.product-cards article, .technology-grid article, .team-sections > div {
+  background: #fffefa;
+  border: 1px solid #d6dfd6;
+  box-shadow: 0 18px 45px rgba(7,32,22,.06);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.product-cards article { min-height: 340px; display: flex; flex-direction: column; align-items: flex-start; }
+.product-cards article .button, .product-cards article .text-link { margin-top: auto; }
+.technology-grid article { min-height: 230px; }
+.product-cards h2, .technology-grid h3 { line-height: 1.12; }
+@media (hover:hover) {
+  .product-cards article:hover, .technology-grid article:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 26px 60px rgba(7,32,22,.12);
+  }
+}
+.gallery, .showroom-media { background: #101614; }
+.gallery img, .showroom-media img { object-fit: contain; }
+.photo-strip button { background: #101614; }
+.photo-strip button[aria-pressed=true] { border-color: var(--premium-accent); }
+.vehicle-film { background: #071a14; }
+.vehicle-film video { box-shadow: 0 25px 65px rgba(0,0,0,.28); }
+.intake-form input:not([type=checkbox]), .intake-form select, .intake-form textarea {
+  border-radius: 3px;
+  border-color: #93a59b;
+}
+.intake-form input:focus-visible, .intake-form select:focus-visible,
+.intake-form textarea:focus-visible { background: #fff; }
+
+.premium-feature {
+  background: var(--premium-ink);
+  color: #f5f4ee;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, .75fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 7rem);
+  padding: clamp(4rem, 9vw, 9rem) 6vw;
+}
+.premium-feature img { width: 100%; aspect-ratio: 1.5; object-fit: contain; background: #171a18; }
+.premium-feature h2 { max-width: 11ch; }
+.premium-feature p:not(.eyebrow) { max-width: 50ch; color: #ccd9ce; }
+.premium-feature .text-link { border-color: var(--premium-accent); }
+.privacy-inline { font-size: .83rem; line-height: 1.5; opacity: .8; max-width: 70ch; }
+.footer-privacy { margin: 1.4rem 0; font-size: .84rem; color: #d5e3d8; }
+
+@media (max-width: 950px) {
+  .premium-feature { grid-template-columns: 1fr; }
+  .premium-feature img { max-height: 55svh; }
+}
+@media (max-width: 700px) {
+  .section { padding-block: 4.5rem; }
+  .nav { top: 10px; left: 3%; width: 94%; }
+  .hero { min-height: 680px; }
+  .hero-copy { max-width: 92%; bottom: 105px; }
+  .hero-copy h1 { font-size: clamp(2.6rem, 10vw, 4rem); max-width: 12ch; }
+  .hero-shade { background: linear-gradient(0deg, #071b16 6%, rgba(7,27,22,.92) 30%, transparent 78%); }
+  .page-opener { min-height: 0; }
+  .page-opener img { aspect-ratio: 1.3; }
+  .product-cards article, .technology-grid article { min-height: 0; }
+  .premium-feature { padding-block: 4.5rem; }
+  .footer-privacy { line-height: 1.65; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-cards article, .technology-grid article { transition: none; }
+  .product-cards article:hover, .technology-grid article:hover { transform: none; }
+}

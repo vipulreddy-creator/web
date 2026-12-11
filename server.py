@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import sqlite3
+from db_postgres import PostgresConnection
 import time
 import uuid
 from admin_passwords import is_valid_password_hash, verify_admin_password
@@ -91,6 +92,11 @@ def load_local_env():
 load_local_env()
 APP_ENV = os.environ.get("APP_ENV", "development").lower()
 DB_PATH = Path(os.environ.get("DATABASE_PATH", "data/wren-leads.sqlite3"))
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    from psycopg import Error as DB_ERROR
+else:
+    DB_ERROR = sqlite3.Error
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "")
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
 ADMIN_SESSION_SECRET = os.environ.get("ADMIN_SESSION_SECRET", "")
@@ -117,6 +123,8 @@ EMAIL_PREVIEW_DIR = ROOT / "data" / "email-preview"
 def validate_startup_configuration():
     if APP_ENV != "production":
         return
+    if not DATABASE_URL:
+        raise RuntimeError("Production requires DATABASE_URL for persistent Postgres storage.")
     secret = os.environ.get("RATE_LIMIT_SECRET", "")
     if len(secret) < 32 or secret.startswith("replace-"):
         raise RuntimeError("Production requires a RATE_LIMIT_SECRET of at least 32 characters.")
@@ -142,6 +150,8 @@ validate_startup_configuration()
 
 
 def connect_database():
+    if DATABASE_URL:
+        return PostgresConnection(DATABASE_URL)
     DB_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=10, isolation_level=None)
     try:
@@ -159,6 +169,12 @@ def connect_database():
 def initialize_database():
     connection = connect_database()
     try:
+        if DATABASE_URL:
+            connection.executescript((ROOT / "pg_schema.sql").read_text(encoding="utf-8"))
+            connection.execute("""UPDATE email_events SET status = 'failed',
+                last_error = 'Delivery process interrupted before completion.'
+                WHERE status = 'sending'""")
+            return
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         migrations = (
             (
@@ -462,6 +478,8 @@ def take_rate_limit(connection, environ, action, limit=RATE_LIMIT):
     bucket = now // RATE_WINDOW_SECONDS * RATE_WINDOW_SECONDS
     digest = address_digest(environ)
     connection.execute("BEGIN IMMEDIATE")
+    if DATABASE_URL:
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (action + ":" + digest,))
     connection.execute("DELETE FROM rate_limits WHERE bucket_start < ?", (now - 86400,))
     row = connection.execute(
         "SELECT bucket_start, hits FROM rate_limits WHERE action = ? AND address_hash = ?",
@@ -626,7 +644,7 @@ def create_admin_session(username):
         )
         record_admin_action(connection, username, "login", "session")
         connection.commit()
-    except sqlite3.Error:
+    except DB_ERROR:
         connection.rollback()
         raise
     finally:
@@ -738,6 +756,9 @@ def create_waitlist(data):
     connection = connect_database()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        if DATABASE_URL:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                               ("waitlist:" + data["email_normalized"],))
         existing = connection.execute(
             "SELECT id, reference FROM waitlist WHERE email_normalized = ?",
             (data["email_normalized"],),
@@ -766,7 +787,7 @@ def create_waitlist(data):
                 data["city"],
                 data["product_interest"],
                 data["message"],
-                data["updates_consent"],
+                int(data["updates_consent"]),
                 created_at,
             ),
         )
@@ -786,6 +807,9 @@ def create_enquiry(data):
     connection = connect_database()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        if DATABASE_URL:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                               ("enquiry:" + data["submission_key"],))
         existing = connection.execute(
             "SELECT reference, created_at FROM enquiries WHERE submission_key = ?",
             (data["submission_key"],),
@@ -818,7 +842,7 @@ def create_enquiry(data):
                 data["product_interest"],
                 data["category"],
                 data["message"],
-                data["privacy_consent"],
+                int(data["privacy_consent"]),
                 created_at,
             ),
         )
@@ -1036,7 +1060,7 @@ def handle_admin_email_retry(start_response, event_id, session):
                 start_response, 503, "The notification could not be sent. It remains available for a later retry."
             )
         return json_error(start_response, 409, "This notification is not ready to retry.")
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin email retry failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not retry this notification.")
 
@@ -1069,7 +1093,7 @@ def handle_unsubscribe(environ, start_response):
         return json_response(
             start_response, 200, {"ok": True, "message": "Your product update preference has been saved."}
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Unsubscribe preference update failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not save this preference. Please try again.")
 
@@ -1091,7 +1115,7 @@ def handle_waitlist(environ, start_response):
                 return json_error(start_response, 429, "Too many attempts. Please try again shortly.")
         finally:
             connection.close()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Lead database rate-limit operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "We could not save this request. Please try again later.")
     payload, request_error = request_json(environ)
@@ -1110,7 +1134,7 @@ def handle_waitlist(environ, start_response):
             "duplicate": not inserted,
             "message": "Your waitlist request has been received. If this email is already registered, we will keep one entry.",
         })
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Lead database operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "We could not save this request. Please try again later.")
 
@@ -1129,7 +1153,7 @@ def handle_enquiry(environ, start_response):
                 )
         finally:
             connection.close()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Enquiry database rate-limit operation failed (%s).", type(error).__name__)
         return json_error(
             start_response, 503, "We could not save this request. Please try again later."
@@ -1152,7 +1176,7 @@ def handle_enquiry(environ, start_response):
             "duplicate": duplicate,
             "message": "Your enquiry has been recorded.",
         })
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Enquiry database operation failed (%s).", type(error).__name__)
         return json_error(
             start_response, 503, "We could not save this request. Please try again later."
@@ -1195,6 +1219,12 @@ def handle_intake(environ, start_response):
             if not take_rate_limit(connection, environ, "intake_" + kind, limit=5):
                 return json_error(start_response, 429, "Too many attempts. Please try again shortly.")
             connection.execute("BEGIN IMMEDIATE")
+            if DATABASE_URL:
+                connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                                   ("intake:" + key,))
+                if kind == "subscription":
+                    connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                                       ("subscription:" + normalize_email(email),))
             existing = connection.execute(
                 "SELECT reference FROM intake WHERE submission_key = ?", (key,)
             ).fetchone()
@@ -1226,7 +1256,7 @@ def handle_intake(environ, start_response):
             raise
         finally:
             connection.close()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Intake database operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not save your request. Please try again.")
 
@@ -1322,7 +1352,7 @@ def handle_founder_api(environ, start_response, path, method):
                              extra=(("Set-Cookie", founder_cookie(token)), ("Cache-Control", "no-store")))
     try:
         valid = founder_session(environ)
-    except (sqlite3.Error, OSError):
+    except (DB_ERROR, OSError):
         return json_error(start_response, 503, "Founder access is temporarily unavailable.")
     if not valid:
         return json_error(start_response, 401, "Sign in to view requests.")
@@ -1559,8 +1589,8 @@ def list_admin_records(kind, filters, extra_category=""):
     connection = connect_database()
     try:
         total = connection.execute(
-            f"SELECT COUNT(*) FROM {table}{where}", values
-        ).fetchone()[0]
+            f"SELECT COUNT(*) AS total FROM {table}{where}", values
+        ).fetchone()["total"]
         pages = max(1, (total + filters["per_page"] - 1) // filters["per_page"])
         page = min(filters["page"], pages)
         rows = connection.execute(
@@ -1746,7 +1776,7 @@ def handle_admin_login(environ, start_response):
     try:
         if admin_login_rate_limited(environ, username_for_limit):
             return json_error(start_response, 429, "Too many attempts. Try again later.")
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin login rate-limit operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
 
@@ -1782,7 +1812,7 @@ def handle_admin_login(environ, start_response):
             },
             extra=(("Set-Cookie", admin_session_cookie(token)),),
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin session creation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
 
@@ -1806,7 +1836,7 @@ def handle_admin_logout(environ, start_response):
                     connection, session["username"], "logout", "session"
                 )
                 connection.commit()
-            except sqlite3.Error:
+            except DB_ERROR:
                 connection.rollback()
                 raise
             finally:
@@ -1817,7 +1847,7 @@ def handle_admin_logout(environ, start_response):
             {"ok": True},
             extra=(("Set-Cookie", admin_session_cookie("", clear=True)),),
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin logout operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not complete logout.")
 
@@ -1898,13 +1928,13 @@ def handle_admin_record_update(environ, start_response, kind, record_id, session
                 record_id,
             )
             connection.commit()
-        except sqlite3.Error:
+        except DB_ERROR:
             connection.rollback()
             raise
         finally:
             connection.close()
         return json_response(start_response, 200, {"ok": True})
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin record update failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not save the record update.")
 
@@ -1989,7 +2019,7 @@ def handle_admin_export(environ, start_response, session):
             export_type,
         )
         connection.commit()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         if connection is not None:
             connection.rollback()
         logging.error("Admin export failed (%s).", type(error).__name__)
@@ -2017,7 +2047,7 @@ def handle_admin_api(environ, start_response, path, method):
         return json_error(start_response, 503, "Administrator access is not configured.")
     try:
         session = request_admin_session(environ)
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin session lookup failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
     if session is None:
@@ -2042,7 +2072,7 @@ def handle_admin_api(environ, start_response, path, method):
             return json_response(
                 start_response, 200, {"ok": True, "overview": dashboard_overview()}
             )
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin overview query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load dashboard statistics.")
     if path == "/api/admin/intake" and method == "GET":
@@ -2062,7 +2092,7 @@ def handle_admin_api(environ, start_response, path, method):
                                      {"ok": True, "items": [dict(row) for row in rows]})
             finally:
                 connection.close()
-        except (sqlite3.Error, OSError):
+        except (DB_ERROR, OSError):
             return json_error(start_response, 503, "Could not load requests.")
     if path == "/api/admin/intake/update" and method == "POST":
         payload, error = request_json(environ)
@@ -2089,12 +2119,12 @@ def handle_admin_api(environ, start_response, path, method):
             finally:
                 connection.close()
             return json_response(start_response, 200, {"ok": True})
-        except (sqlite3.Error, OSError):
+        except (DB_ERROR, OSError):
             return json_error(start_response, 503, "Could not update request.")
     if path == "/api/admin/email-events" and method in {"GET", "HEAD"}:
         try:
             return json_response(start_response, 200, list_admin_email_events())
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin email event query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load email notifications.")
     email_retry_match = re.fullmatch(
@@ -2113,7 +2143,7 @@ def handle_admin_api(environ, start_response, path, method):
             return json_error(start_response, 422, "Review the filters.", errors)
         try:
             return json_response(start_response, 200, list_admin_records("waitlist", filters))
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin waitlist query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load waitlist records.")
     if path == "/api/admin/enquiries" and method == "GET":
@@ -2122,7 +2152,7 @@ def handle_admin_api(environ, start_response, path, method):
             return json_error(start_response, 422, "Review the filters.", errors)
         try:
             return json_response(start_response, 200, list_admin_records("enquiries", filters))
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin enquiry query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load enquiry records.")
 
@@ -2144,7 +2174,7 @@ def handle_admin_api(environ, start_response, path, method):
                 if detail is None:
                     return json_error(start_response, 404, "Record not found.")
                 return json_response(start_response, 200, {"ok": True, "record": detail})
-            except (sqlite3.Error, OSError) as error:
+            except (DB_ERROR, OSError) as error:
                 logging.error("Admin record detail query failed (%s).", type(error).__name__)
                 return json_error(start_response, 503, "Could not load this record.")
     return json_error(start_response, 404, "Not found.")
@@ -2194,7 +2224,7 @@ def application(environ, start_response):
         try:
             initialize_database()
             DATABASE_INITIALIZED = True
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Lead database initialization failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "The waitlist service is temporarily unavailable.")
 

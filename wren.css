@@ -80,3 +80,56 @@ body{background:var(--ivory)}
 .team-sections{display:grid;gap:1.5rem}.team-sections>div{max-width:60rem}
 .car-technology{background:#edf1e9}.technology-grid article h3{font-size:1.6rem}
 @media(max-width:700px){.product-cards,.technology-grid,.intake-form{grid-template-columns:1fr}}
+
+.showroom-media {
+  background: #151817;
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+}
+
+.showroom-media img {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  opacity: 1;
+  transition: opacity 180ms ease-in-out;
+}
+
+.showroom-media img.is-fading {
+  opacity: 0;
+}
+
+.showroom-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.showroom-controls button {
+  font: inherit;
+  min-height: 44px;
+  padding: .65rem 1rem;
+  cursor: pointer;
+  border: 1px solid currentColor;
+}
+
+.showroom-controls button:focus-visible,
+.showroom-controls button:active {
+  outline: 3px solid #105ad6;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.data-notice {
+  max-width: 52rem;
+  margin-top: 1rem;
+}
+
+.data-notice a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
