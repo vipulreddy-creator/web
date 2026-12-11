@@ -135,3 +135,25 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit_log(created
 CREATE INDEX IF NOT EXISTS idx_email_events_created_at ON email_events(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_email_events_status ON email_events(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_email_events_entity ON email_events(entity_type, entity_id);
+
+ALTER TABLE public.waitlist ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intake ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.waitlist_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.enquiry_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.founder_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.email_events ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.waitlist FROM anon, authenticated;
+REVOKE ALL ON TABLE public.rate_limits FROM anon, authenticated;
+REVOKE ALL ON TABLE public.enquiries FROM anon, authenticated;
+REVOKE ALL ON TABLE public.intake FROM anon, authenticated;
+REVOKE ALL ON TABLE public.waitlist_notes FROM anon, authenticated;
+REVOKE ALL ON TABLE public.enquiry_notes FROM anon, authenticated;
+REVOKE ALL ON TABLE public.admin_sessions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.founder_sessions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.admin_audit_log FROM anon, authenticated;
+REVOKE ALL ON TABLE public.email_events FROM anon, authenticated;
