@@ -61,6 +61,27 @@ CREATE TABLE IF NOT EXISTS enquiries (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS intake (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  submission_key TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('subscription', 'product_booking', 'career')),
+  product TEXT NOT NULL DEFAULT '',
+  full_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL,
+  email_normalized TEXT NOT NULL,
+  mobile TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  role_interest TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  consent INTEGER NOT NULL CHECK (consent = 1),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'closed')),
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_intake_subscription_email
+  ON intake(email_normalized) WHERE kind = 'subscription';
+CREATE INDEX IF NOT EXISTS idx_intake_kind_created ON intake(kind, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS waitlist_notes (
   id TEXT PRIMARY KEY,
   waitlist_id TEXT NOT NULL REFERENCES waitlist(id) ON DELETE CASCADE,
@@ -84,6 +105,13 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   created_at INTEGER NOT NULL,
   last_seen_at INTEGER NOT NULL,
   idle_expires_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS founder_sessions (
+  token_hash TEXT PRIMARY KEY,
+  credential_fingerprint TEXT NOT NULL,
+  username TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
 

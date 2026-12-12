@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import sqlite3
+from db_postgres import PostgresConnection
 import time
 import uuid
 from admin_passwords import is_valid_password_hash, verify_admin_password
@@ -91,9 +92,16 @@ def load_local_env():
 load_local_env()
 APP_ENV = os.environ.get("APP_ENV", "development").lower()
 DB_PATH = Path(os.environ.get("DATABASE_PATH", "data/wren-leads.sqlite3"))
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    from psycopg import Error as DB_ERROR
+else:
+    DB_ERROR = sqlite3.Error
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "")
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
 ADMIN_SESSION_SECRET = os.environ.get("ADMIN_SESSION_SECRET", "")
+FOUNDER_USERNAME = os.environ.get("FOUNDER_USERNAME", "")
+FOUNDER_PASSWORD_HASH = os.environ.get("FOUNDER_PASSWORD_HASH", "")
 if not DB_PATH.is_absolute():
     DB_PATH = ROOT / DB_PATH
 RATE_LIMIT_SECRET = os.environ.get("RATE_LIMIT_SECRET", "")
@@ -115,6 +123,8 @@ EMAIL_PREVIEW_DIR = ROOT / "data" / "email-preview"
 def validate_startup_configuration():
     if APP_ENV != "production":
         return
+    if not DATABASE_URL:
+        raise RuntimeError("Production requires DATABASE_URL for persistent Postgres storage.")
     secret = os.environ.get("RATE_LIMIT_SECRET", "")
     if len(secret) < 32 or secret.startswith("replace-"):
         raise RuntimeError("Production requires a RATE_LIMIT_SECRET of at least 32 characters.")
@@ -129,12 +139,19 @@ def validate_startup_configuration():
             "Production requires ADMIN_USERNAME, a valid ADMIN_PASSWORD_HASH, "
             "and an ADMIN_SESSION_SECRET of at least 32 characters."
         )
+    if (FOUNDER_USERNAME or FOUNDER_PASSWORD_HASH) and (
+        not FOUNDER_USERNAME or FOUNDER_USERNAME == ADMIN_USERNAME
+        or not is_valid_password_hash(FOUNDER_PASSWORD_HASH)
+    ):
+        raise RuntimeError("Founder access needs a distinct username and valid password hash.")
 
 
 validate_startup_configuration()
 
 
 def connect_database():
+    if DATABASE_URL:
+        return PostgresConnection(DATABASE_URL)
     DB_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=10, isolation_level=None)
     try:
@@ -152,6 +169,12 @@ def connect_database():
 def initialize_database():
     connection = connect_database()
     try:
+        if DATABASE_URL:
+            connection.executescript((ROOT / "pg_schema.sql").read_text(encoding="utf-8"))
+            connection.execute("""UPDATE email_events SET status = 'failed',
+                last_error = 'Delivery process interrupted before completion.'
+                WHERE status = 'sending'""")
+            return
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         migrations = (
             (
@@ -455,6 +478,8 @@ def take_rate_limit(connection, environ, action, limit=RATE_LIMIT):
     bucket = now // RATE_WINDOW_SECONDS * RATE_WINDOW_SECONDS
     digest = address_digest(environ)
     connection.execute("BEGIN IMMEDIATE")
+    if DATABASE_URL:
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (action + ":" + digest,))
     connection.execute("DELETE FROM rate_limits WHERE bucket_start < ?", (now - 86400,))
     row = connection.execute(
         "SELECT bucket_start, hits FROM rate_limits WHERE action = ? AND address_hash = ?",
@@ -619,7 +644,7 @@ def create_admin_session(username):
         )
         record_admin_action(connection, username, "login", "session")
         connection.commit()
-    except sqlite3.Error:
+    except DB_ERROR:
         connection.rollback()
         raise
     finally:
@@ -731,6 +756,9 @@ def create_waitlist(data):
     connection = connect_database()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        if DATABASE_URL:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                               ("waitlist:" + data["email_normalized"],))
         existing = connection.execute(
             "SELECT id, reference FROM waitlist WHERE email_normalized = ?",
             (data["email_normalized"],),
@@ -759,7 +787,7 @@ def create_waitlist(data):
                 data["city"],
                 data["product_interest"],
                 data["message"],
-                data["updates_consent"],
+                int(data["updates_consent"]),
                 created_at,
             ),
         )
@@ -779,6 +807,9 @@ def create_enquiry(data):
     connection = connect_database()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        if DATABASE_URL:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                               ("enquiry:" + data["submission_key"],))
         existing = connection.execute(
             "SELECT reference, created_at FROM enquiries WHERE submission_key = ?",
             (data["submission_key"],),
@@ -811,7 +842,7 @@ def create_enquiry(data):
                 data["product_interest"],
                 data["category"],
                 data["message"],
-                data["privacy_consent"],
+                int(data["privacy_consent"]),
                 created_at,
             ),
         )
@@ -1029,7 +1060,7 @@ def handle_admin_email_retry(start_response, event_id, session):
                 start_response, 503, "The notification could not be sent. It remains available for a later retry."
             )
         return json_error(start_response, 409, "This notification is not ready to retry.")
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin email retry failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not retry this notification.")
 
@@ -1062,7 +1093,7 @@ def handle_unsubscribe(environ, start_response):
         return json_response(
             start_response, 200, {"ok": True, "message": "Your product update preference has been saved."}
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Unsubscribe preference update failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not save this preference. Please try again.")
 
@@ -1084,7 +1115,7 @@ def handle_waitlist(environ, start_response):
                 return json_error(start_response, 429, "Too many attempts. Please try again shortly.")
         finally:
             connection.close()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Lead database rate-limit operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "We could not save this request. Please try again later.")
     payload, request_error = request_json(environ)
@@ -1103,7 +1134,7 @@ def handle_waitlist(environ, start_response):
             "duplicate": not inserted,
             "message": "Your waitlist request has been received. If this email is already registered, we will keep one entry.",
         })
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Lead database operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "We could not save this request. Please try again later.")
 
@@ -1122,7 +1153,7 @@ def handle_enquiry(environ, start_response):
                 )
         finally:
             connection.close()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Enquiry database rate-limit operation failed (%s).", type(error).__name__)
         return json_error(
             start_response, 503, "We could not save this request. Please try again later."
@@ -1145,11 +1176,226 @@ def handle_enquiry(environ, start_response):
             "duplicate": duplicate,
             "message": "Your enquiry has been recorded.",
         })
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Enquiry database operation failed (%s).", type(error).__name__)
         return json_error(
             start_response, 503, "We could not save this request. Please try again later."
         )
+
+
+def handle_intake(environ, start_response):
+    """Receive newsletter, product interest, and career requests in private storage."""
+    if not same_origin(environ):
+        return json_error(start_response, 403, "This request could not be verified.")
+    payload, request_error = request_json(environ)
+    if request_error:
+        return json_error(start_response, 400, request_error)
+    kind = payload.get("kind")
+    if kind not in {"subscription", "product_booking", "career"}:
+        return json_error(start_response, 422, "Choose a request type.")
+    email = payload.get("email")
+    name = clean_text(payload.get("full_name", ""), 100, 2 if kind != "subscription" else 0)
+    mobile = payload.get("mobile", "")
+    city = clean_text(payload.get("city", ""), 100)
+    message = clean_text(payload.get("message", ""), 2000)
+    role = clean_text(payload.get("role_interest", ""), 120)
+    product = payload.get("product", "")
+    try:
+        key = str(uuid.UUID(payload.get("submission_key")))
+        if uuid.UUID(key).version != 4 or key != payload.get("submission_key"):
+            raise ValueError
+    except (TypeError, ValueError, AttributeError):
+        return json_error(start_response, 422, "Refresh the page and try again.")
+    if (not valid_email(email) or name is None or city is None or message is None
+            or role is None or not valid_mobile(mobile) or payload.get("consent") is not True
+            or payload.get("website", "") != "" or not isinstance(payload.get("website", ""), str)
+            or (kind == "product_booking" and product not in {"battery", "shock_absorber"})
+            or (kind != "product_booking" and product != "")
+            or (kind == "career" and not role)):
+        return json_error(start_response, 422, "Please check the fields and consent.")
+    try:
+        connection = connect_database()
+        try:
+            if not take_rate_limit(connection, environ, "intake_" + kind, limit=5):
+                return json_error(start_response, 429, "Too many attempts. Please try again shortly.")
+            connection.execute("BEGIN IMMEDIATE")
+            if DATABASE_URL:
+                connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                                   ("intake:" + key,))
+                if kind == "subscription":
+                    connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))",
+                                       ("subscription:" + normalize_email(email),))
+            existing = connection.execute(
+                "SELECT reference FROM intake WHERE submission_key = ?", (key,)
+            ).fetchone()
+            if kind == "subscription" and not existing:
+                existing = connection.execute(
+                    "SELECT reference FROM intake WHERE kind = 'subscription' AND email_normalized = ?",
+                    (normalize_email(email),),
+                ).fetchone()
+            if existing:
+                reference = existing["reference"]
+                if kind == "subscription":
+                    connection.execute("UPDATE intake SET status = 'new' WHERE reference = ? AND kind = 'subscription'", (reference,))
+                status = 200
+            else:
+                reference = "WREN-" + secrets.token_hex(8).upper()
+                connection.execute(
+                    """INSERT INTO intake (id, reference, submission_key, kind, product,
+                       full_name, email, email_normalized, mobile, city, role_interest,
+                       message, consent, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
+                    (str(uuid.uuid4()), reference, key, kind, product, name, email.strip(),
+                     normalize_email(email), mobile.strip(), city, role, message, now_iso()),
+                )
+                status = 201
+            connection.commit()
+            return json_response(start_response, status, {"ok": True, "reference": reference})
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+    except (DB_ERROR, OSError) as error:
+        logging.error("Intake database operation failed (%s).", type(error).__name__)
+        return json_error(start_response, 503, "Could not save your request. Please try again.")
+
+
+def handle_subscription_cancel(environ, start_response):
+    if not same_origin(environ):
+        return json_error(start_response, 403, "This request could not be verified.")
+    payload, error = request_json(environ)
+    if error:
+        return json_error(start_response, 400, error)
+    email, reference = payload.get("email"), payload.get("reference")
+    if not valid_email(email) or not isinstance(reference, str) or not re.fullmatch(r"WREN-[A-F0-9]{16}", reference):
+        return json_error(start_response, 422, "Enter the email and reference from your subscription receipt.")
+    connection = connect_database()
+    try:
+        if not take_rate_limit(connection, environ, "subscription_cancel", limit=5):
+            return json_error(start_response, 429, "Too many attempts. Try again later.")
+        connection.execute(
+            "UPDATE intake SET status = 'closed' WHERE kind = 'subscription' AND reference = ? AND email_normalized = ?",
+            (reference, normalize_email(email)),
+        )
+        return json_response(start_response, 200, {"ok": True, "message": "Your request was processed."})
+    finally:
+        connection.close()
+
+
+def founder_cookie(value, clear=False):
+    cookie = (f"wren_founder_session={value}; Path=/api/founder; HttpOnly; "
+              f"SameSite=Strict; Max-Age={0 if clear else ADMIN_SESSION_SECONDS}")
+    return cookie + ("; Secure" if APP_ENV == "production" else "")
+
+
+def founder_session(environ):
+    if APP_ENV == "production" and environ.get("wsgi.url_scheme") != "https":
+        return False
+    try:
+        cookies = SimpleCookie()
+        cookies.load(environ.get("HTTP_COOKIE", ""))
+        token = cookies.get("wren_founder_session")
+        token = token.value if token else ""
+    except (CookieError, ValueError, TypeError):
+        return False
+    if not token or len(token) > 128 or not FOUNDER_USERNAME:
+        return False
+    connection = connect_database()
+    try:
+        row = connection.execute(
+            "SELECT username, credential_fingerprint, expires_at FROM founder_sessions WHERE token_hash = ?",
+            (admin_secret_digest("founder-session", token),),
+        ).fetchone()
+        expected = admin_secret_digest("founder-credential", FOUNDER_USERNAME + "\0" + FOUNDER_PASSWORD_HASH)
+        return bool(row and row["expires_at"] > int(time.time())
+                    and hmac.compare_digest(row["username"], FOUNDER_USERNAME)
+                    and hmac.compare_digest(row["credential_fingerprint"], expected))
+    finally:
+        connection.close()
+
+
+def handle_founder_api(environ, start_response, path, method):
+    if not (FOUNDER_USERNAME and is_valid_password_hash(FOUNDER_PASSWORD_HASH)
+            and admin_configuration_ready()):
+        return json_error(start_response, 503, "Founder access is not configured.")
+    if path == "/api/founder/login" and method == "POST":
+        if not same_origin(environ) or (APP_ENV == "production" and environ.get("wsgi.url_scheme") != "https"):
+            return json_error(start_response, 403, "This request could not be verified.")
+        payload, error = request_json(environ)
+        if error:
+            return json_error(start_response, 400, error)
+        connection = connect_database()
+        try:
+            if not take_rate_limit(connection, environ, "founder_login", limit=5):
+                return json_error(start_response, 429, "Too many attempts. Try again later.")
+        finally:
+            connection.close()
+        username, password = payload.get("username"), payload.get("password")
+        if (not isinstance(username, str) or not isinstance(password, str)
+                or not hmac.compare_digest(username, FOUNDER_USERNAME)
+                or not verify_admin_password(password, FOUNDER_PASSWORD_HASH)):
+            return json_error(start_response, 401, "Invalid credentials.")
+        token = secrets.token_urlsafe(32)
+        connection = connect_database()
+        try:
+            connection.execute("DELETE FROM founder_sessions WHERE expires_at <= ?", (int(time.time()),))
+            connection.execute(
+                "INSERT INTO founder_sessions VALUES (?, ?, ?, ?)",
+                (admin_secret_digest("founder-session", token),
+                 admin_secret_digest("founder-credential", FOUNDER_USERNAME + "\0" + FOUNDER_PASSWORD_HASH),
+                 FOUNDER_USERNAME, int(time.time()) + ADMIN_SESSION_SECONDS),
+            )
+        finally:
+            connection.close()
+        return json_response(start_response, 200, {"ok": True, "username": username},
+                             extra=(("Set-Cookie", founder_cookie(token)), ("Cache-Control", "no-store")))
+    try:
+        valid = founder_session(environ)
+    except (DB_ERROR, OSError):
+        return json_error(start_response, 503, "Founder access is temporarily unavailable.")
+    if not valid:
+        return json_error(start_response, 401, "Sign in to view requests.")
+    if path == "/api/founder/session" and method == "GET":
+        return json_response(start_response, 200, {"ok": True, "username": FOUNDER_USERNAME})
+    if path == "/api/founder/records" and method == "GET":
+        kind = parse_qs(environ.get("QUERY_STRING", "")).get("kind", [""])[0]
+        connection = connect_database()
+        try:
+            if kind in {"subscription", "product_booking", "career"}:
+                rows = connection.execute(
+                    """SELECT created_at, reference, full_name, email, mobile, city,
+                              product, role_interest, message, status FROM intake
+                       WHERE kind = ? ORDER BY created_at DESC LIMIT 500""", (kind,)
+                ).fetchall()
+            elif kind == "vehicle":
+                rows = connection.execute(
+                    """SELECT created_at, reference, full_name, email, mobile, city,
+                              product_interest AS product, '' AS role_interest, message
+                       FROM waitlist ORDER BY created_at DESC LIMIT 500"""
+                ).fetchall()
+            else:
+                return json_error(start_response, 422, "Choose a request type.")
+            return json_response(start_response, 200, {"ok": True, "items": [dict(row) for row in rows]},
+                                 extra=(("Cache-Control", "no-store"),))
+        finally:
+            connection.close()
+    if path == "/api/founder/logout" and method == "POST":
+        if not same_origin(environ):
+            return json_error(start_response, 403, "This request could not be verified.")
+        cookie = SimpleCookie()
+        cookie.load(environ.get("HTTP_COOKIE", ""))
+        token = cookie.get("wren_founder_session")
+        if token:
+            connection = connect_database()
+            try:
+                connection.execute("DELETE FROM founder_sessions WHERE token_hash = ?",
+                                   (admin_secret_digest("founder-session", token.value),))
+            finally:
+                connection.close()
+        return json_response(start_response, 200, {"ok": True},
+                             extra=(("Set-Cookie", founder_cookie("", clear=True)),))
+    return json_error(start_response, 404, "Not found.")
 
 
 def parse_admin_filters(payload, kind):
@@ -1343,8 +1589,8 @@ def list_admin_records(kind, filters, extra_category=""):
     connection = connect_database()
     try:
         total = connection.execute(
-            f"SELECT COUNT(*) FROM {table}{where}", values
-        ).fetchone()[0]
+            f"SELECT COUNT(*) AS total FROM {table}{where}", values
+        ).fetchone()["total"]
         pages = max(1, (total + filters["per_page"] - 1) // filters["per_page"])
         page = min(filters["page"], pages)
         rows = connection.execute(
@@ -1530,7 +1776,7 @@ def handle_admin_login(environ, start_response):
     try:
         if admin_login_rate_limited(environ, username_for_limit):
             return json_error(start_response, 429, "Too many attempts. Try again later.")
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin login rate-limit operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
 
@@ -1566,7 +1812,7 @@ def handle_admin_login(environ, start_response):
             },
             extra=(("Set-Cookie", admin_session_cookie(token)),),
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin session creation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
 
@@ -1590,7 +1836,7 @@ def handle_admin_logout(environ, start_response):
                     connection, session["username"], "logout", "session"
                 )
                 connection.commit()
-            except sqlite3.Error:
+            except DB_ERROR:
                 connection.rollback()
                 raise
             finally:
@@ -1601,7 +1847,7 @@ def handle_admin_logout(environ, start_response):
             {"ok": True},
             extra=(("Set-Cookie", admin_session_cookie("", clear=True)),),
         )
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin logout operation failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not complete logout.")
 
@@ -1682,13 +1928,13 @@ def handle_admin_record_update(environ, start_response, kind, record_id, session
                 record_id,
             )
             connection.commit()
-        except sqlite3.Error:
+        except DB_ERROR:
             connection.rollback()
             raise
         finally:
             connection.close()
         return json_response(start_response, 200, {"ok": True})
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin record update failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Could not save the record update.")
 
@@ -1773,7 +2019,7 @@ def handle_admin_export(environ, start_response, session):
             export_type,
         )
         connection.commit()
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         if connection is not None:
             connection.rollback()
         logging.error("Admin export failed (%s).", type(error).__name__)
@@ -1801,7 +2047,7 @@ def handle_admin_api(environ, start_response, path, method):
         return json_error(start_response, 503, "Administrator access is not configured.")
     try:
         session = request_admin_session(environ)
-    except (sqlite3.Error, OSError) as error:
+    except (DB_ERROR, OSError) as error:
         logging.error("Admin session lookup failed (%s).", type(error).__name__)
         return json_error(start_response, 503, "Administrator access is temporarily unavailable.")
     if session is None:
@@ -1826,13 +2072,59 @@ def handle_admin_api(environ, start_response, path, method):
             return json_response(
                 start_response, 200, {"ok": True, "overview": dashboard_overview()}
             )
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin overview query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load dashboard statistics.")
+    if path == "/api/admin/intake" and method == "GET":
+        kind = parse_qs(environ.get("QUERY_STRING", "")).get("kind", [""])[0]
+        if kind not in {"subscription", "product_booking", "career"}:
+            return json_error(start_response, 422, "Choose a request type.")
+        try:
+            connection = connect_database()
+            try:
+                rows = connection.execute(
+                    """SELECT reference, kind, product, full_name, email, mobile, city,
+                              role_interest, message, status, created_at
+                       FROM intake WHERE kind = ? ORDER BY created_at DESC LIMIT 500""",
+                    (kind,),
+                ).fetchall()
+                return json_response(start_response, 200,
+                                     {"ok": True, "items": [dict(row) for row in rows]})
+            finally:
+                connection.close()
+        except (DB_ERROR, OSError):
+            return json_error(start_response, 503, "Could not load requests.")
+    if path == "/api/admin/intake/update" and method == "POST":
+        payload, error = request_json(environ)
+        if error:
+            return json_error(start_response, 400, error)
+        if (payload.get("kind") not in {"subscription", "product_booking", "career"}
+                or payload.get("status") not in {"new", "contacted", "closed"}
+                or not isinstance(payload.get("reference"), str)
+                or not re.fullmatch(r"WREN-[A-F0-9]{16}", payload["reference"])):
+            return json_error(start_response, 422, "Check the request and status.")
+        try:
+            connection = connect_database()
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                cursor = connection.execute(
+                    "UPDATE intake SET status = ? WHERE reference = ? AND kind = ?",
+                    (payload["status"], payload["reference"], payload["kind"]),
+                )
+                if not cursor.rowcount:
+                    connection.rollback()
+                    return json_error(start_response, 404, "Request not found.")
+                record_admin_action(connection, session["username"], "update", "intake", payload["reference"])
+                connection.commit()
+            finally:
+                connection.close()
+            return json_response(start_response, 200, {"ok": True})
+        except (DB_ERROR, OSError):
+            return json_error(start_response, 503, "Could not update request.")
     if path == "/api/admin/email-events" and method in {"GET", "HEAD"}:
         try:
             return json_response(start_response, 200, list_admin_email_events())
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin email event query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load email notifications.")
     email_retry_match = re.fullmatch(
@@ -1851,7 +2143,7 @@ def handle_admin_api(environ, start_response, path, method):
             return json_error(start_response, 422, "Review the filters.", errors)
         try:
             return json_response(start_response, 200, list_admin_records("waitlist", filters))
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin waitlist query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load waitlist records.")
     if path == "/api/admin/enquiries" and method == "GET":
@@ -1860,7 +2152,7 @@ def handle_admin_api(environ, start_response, path, method):
             return json_error(start_response, 422, "Review the filters.", errors)
         try:
             return json_response(start_response, 200, list_admin_records("enquiries", filters))
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Admin enquiry query failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "Could not load enquiry records.")
 
@@ -1882,7 +2174,7 @@ def handle_admin_api(environ, start_response, path, method):
                 if detail is None:
                     return json_error(start_response, 404, "Record not found.")
                 return json_response(start_response, 200, {"ok": True, "record": detail})
-            except (sqlite3.Error, OSError) as error:
+            except (DB_ERROR, OSError) as error:
                 logging.error("Admin record detail query failed (%s).", type(error).__name__)
                 return json_error(start_response, 503, "Could not load this record.")
     return json_error(start_response, 404, "Not found.")
@@ -1892,6 +2184,8 @@ def static_response(environ, start_response, path):
     path = unquote(path)
     if path == "/admin":
         path = "/admin.html"
+    if path == "/founders":
+        path = "/founders.html"
     if path == "/unsubscribe":
         path = "/unsubscribe.html"
     if path in {"", "/"}:
@@ -1930,7 +2224,7 @@ def application(environ, start_response):
         try:
             initialize_database()
             DATABASE_INITIALIZED = True
-        except (sqlite3.Error, OSError) as error:
+        except (DB_ERROR, OSError) as error:
             logging.error("Lead database initialization failed (%s).", type(error).__name__)
             return json_error(start_response, 503, "The waitlist service is temporarily unavailable.")
 
@@ -1941,10 +2235,16 @@ def application(environ, start_response):
         return handle_waitlist(environ, start_response)
     if path == "/api/enquiries" and method == "POST":
         return handle_enquiry(environ, start_response)
+    if path == "/api/intake" and method == "POST":
+        return handle_intake(environ, start_response)
+    if path == "/api/intake/unsubscribe" and method == "POST":
+        return handle_subscription_cancel(environ, start_response)
     if path == "/api/unsubscribe" and method == "POST":
         return handle_unsubscribe(environ, start_response)
     if path.startswith("/api/admin/"):
         return handle_admin_api(environ, start_response, path, method)
+    if path.startswith("/api/founder/"):
+        return handle_founder_api(environ, start_response, path, method)
     if path.startswith("/api/"):
         return json_error(start_response, 404, "Not found.")
     if method not in {"GET", "HEAD"}:

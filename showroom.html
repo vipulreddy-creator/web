@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123c38">
+<title>Showroom | Wren Electric</title>
+<meta name="description" content="Wren Electric showroom with vehicle views and concept film.">
+<link rel="preload" as="image" href="assets/wren-front.webp" fetchpriority="high">
+<link rel="stylesheet" href="wren.css">
+<link rel="stylesheet" href="premium.css">
+<script src="wren-config.js" defer></script><script src="wren.js" defer></script><script src="intake.js" defer></script><meta property="og:title" content="Showroom | Wren Electric">
+<meta property="og:description" content="Explore Wren vehicle concept imagery and film.">
+<meta property="og:image" content="assets/wren-front.webp">
+</head>
+<body data-page="showroom">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><a class="brand" href="index.html" aria-label="Wren Electric home">wren<span>ELECTRIC</span></a><nav class="desktop-links" aria-label="Main navigation"><a href="index.html">Home</a><a href="vehicle.html">Vehicle</a><a href="showroom.html" aria-current="page">Showroom</a><a href="technology.html">Technology</a><a href="products.html">Products</a><a href="team.html">Team</a><a href="about.html">About</a><a href="faq.html">FAQ</a><a href="careers.html">Careers</a><a href="prebook.html">Pre-book</a></nav><a class="book" href="prebook.html">Vehicle interest</a><button id="menu-toggle" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu <span class="hamburger" aria-hidden="true">☰</span></button></header>
+<dialog id="menu" class="menu" aria-label="Site menu"><div class="menu-top"><a class="brand" href="index.html">wren<span>ELECTRIC</span></a><button id="menu-close" aria-label="Close menu">Close ×</button></div><div class="menu-grid"><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="vehicle.html">Vehicle</a><a href="showroom.html" aria-current="page">Showroom</a><a href="technology.html">Technology</a><a href="products.html">Products</a><a href="team.html">Team</a><a href="about.html">About</a><a href="faq.html">FAQ</a><a href="careers.html">Careers</a><a href="prebook.html">Pre-book</a></nav><a class="menu-vehicle" href="vehicle.html"><img src="assets/wren-front.webp" alt="Green and black Wren concept"><span>Small footprint. A new perspective.</span></a></div><p class="eyebrow">WREN ELECTRIC / MICRO-EV</p></dialog>
+<main id="main">
+  <section class="page-opener">
+    <div>
+      <p class="eyebrow">WREN ELECTRIC / SHOWROOM</p>
+      <h1>See Wren from every side.</h1>
+      <p>Explore the concept imagery and watch the vehicle film. Final vehicle details will follow validation.</p>
+    </div>
+    <img src="assets/wren-front.webp" alt="Wren vehicle concept, front view">
+  </section>
+
+  <section class="section showroom">
+    <p class="eyebrow">DESIGN VIEWS</p>
+    <h2>Take a closer look.</h2>
+    <div class="showroom-media">
+      <img id="showroom-image" src="assets/wren-front.webp" alt="Front three-quarter view of the Wren concept">
+    </div>
+    <div class="showroom-controls">
+      <button type="button" id="showroom-prev" aria-label="Previous view">Previous</button>
+      <span id="showroom-count" aria-live="polite">1 / 5</span>
+      <button type="button" id="showroom-next" aria-label="Next view">Next</button>
+    </div>
+  </section>
+
+  <section class="vehicle-film">
+    <p class="eyebrow">CONCEPT FILM</p>
+    <h2>Wren in motion.</h2>
+    <video controls playsinline preload="none" poster="assets/wren-front.webp" src="assets/wren-film.mp4" aria-label="Wren vehicle concept film"></video>
+    <p>This film illustrates a vehicle concept. Final production details may differ.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const views = [
+    ["front", "Front three-quarter view"],
+    ["side", "Side profile"],
+    ["head-on", "Front view"],
+    ["rear", "Rear view"],
+    ["above", "View from above"]
+  ];
+  const photo = document.getElementById("showroom-image");
+  const count = document.getElementById("showroom-count");
+  let index = 0;
+
+  function show(next) {
+    index = (next + views.length) % views.length;
+    photo.classList.add("is-fading");
+
+    window.setTimeout(() => {
+      const [name, description] = views[index];
+      photo.src = `assets/wren-${name}.webp`;
+      photo.alt = `${description} of the Wren concept`;
+      count.textContent = `${index + 1} / ${views.length}`;
+      photo.classList.remove("is-fading");
+    }, 180);
+  }
+
+  const prev = document.getElementById("showroom-prev");
+  const next = document.getElementById("showroom-next");
+  prev.addEventListener("click", () => show(index - 1));
+  next.addEventListener("click", () => show(index + 1));
+
+  document.querySelector(".showroom").addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      show(index - 1);
+      prev.focus();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      show(index + 1);
+      next.focus();
+    }
+  });
+})();
+</script>
+<footer><div class="footer-top">
+<a class="brand" href="index.html">wren<span>ELECTRIC</span></a><a href="index.html">Home</a><a href="vehicle.html">Vehicle</a><a href="showroom.html">Showroom</a><a href="technology.html">Technology</a><a href="products.html">Products</a><a href="team.html">Team</a><a href="about.html">About</a><a href="faq.html">FAQ</a><a href="careers.html">Careers</a><a href="prebook.html">Pre-book</a>
+</div>
+<form method="post" class="newsletter" id="newsletter" novalidate>
+<h3>Get Wren updates in your inbox</h3>
+<label>Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label class="consent"><input type="checkbox" name="newsletter_consent" required> I agree to receive Wren updates and to the <a href="privacy-policy.html">privacy notice</a>.</label><button class="button light" type="submit">Subscribe</button><p>We’ll use your email only for Wren updates. <a href="newsletter-preferences.html">Manage updates</a>.</p>
+<p class="small">Demo mode. Information is not sent or stored.</p>
+<p role="status"></p>
+</form>
+<div class="footer-word">Wren</div>
+<div class="footer-bottom">
+<span>© <span id="year">2026</span> Wren Electric</span><span>Prototype design study</span><a href="#main">Back to top</a>
+</div></footer>
+</body>
+</html>
