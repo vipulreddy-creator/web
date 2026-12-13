@@ -1461,3 +1461,117 @@ textarea:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Midnight + Mint administration theme. */
+:root {
+  color-scheme: dark;
+  --admin-ink: #EDF3F5;
+  --admin-deep: #0B1118;
+  --admin-paper: #0B1118;
+  --admin-surface: #111B24;
+  --admin-line: rgba(237, 243, 245, .12);
+  --admin-muted: #B6C4CE;
+  --admin-green: #9DF5CA;
+  --admin-red: #ffaaa2;
+  --admin-font: "DM Sans", system-ui, sans-serif;
+}
+
+html,
+body,
+.workspace,
+.login-shell {
+  background: var(--admin-paper);
+}
+
+body {
+  color: var(--admin-ink);
+}
+
+.sidebar {
+  border-right: 1px solid var(--admin-line);
+  background: #081016;
+}
+
+.topbar {
+  border-color: var(--admin-line);
+  background: rgba(11, 17, 24, .9);
+}
+
+.topbar-context,
+.topbar-context b,
+.page-heading p,
+.login-intro,
+.login-footnote,
+.sidebar-label,
+.sidebar-version,
+.admin-wordmark small {
+  color: var(--admin-muted);
+}
+
+.page-heading h1,
+.login-panel h1,
+.panel h2,
+.table-panel h2 {
+  font-family: "Sora", system-ui, sans-serif;
+  color: var(--admin-ink);
+}
+
+.panel,
+.table-panel,
+.login-panel,
+.record-dialog,
+.stat-card,
+.account-panel,
+.filter-panel {
+  border-color: var(--admin-line);
+  background: var(--admin-surface);
+}
+
+.button-primary {
+  border-color: var(--admin-green);
+  color: #07130f;
+  background: var(--admin-green);
+}
+
+.button-primary:hover {
+  color: #07130f;
+  background: #B9FFDD;
+}
+
+.button-outline,
+.table-summary select,
+.filter-panel select,
+.filter-panel input,
+.login-panel input,
+.record-dialog input,
+.record-dialog textarea,
+.record-dialog select {
+  border-color: var(--admin-line);
+  color: var(--admin-ink);
+  background: #0d171e;
+}
+
+.nav-item.is-active {
+  border-color: rgba(157, 245, 202, .28);
+  color: var(--admin-green);
+  background: rgba(157, 245, 202, .09);
+}
+
+.data-table th,
+.table-heading,
+.table-summary {
+  color: var(--admin-muted);
+  background: #0d171e;
+}
+
+.data-table td,
+.data-table tr {
+  border-color: var(--admin-line);
+  color: var(--admin-ink);
+}
+
+@media (max-width: 780px) {
+  .sidebar {
+    background: #081016;
+  }
+}

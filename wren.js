@@ -29,6 +29,33 @@ menu.onclick = event => {
     target.focus({preventScroll:true});
   }
 };
+const menuPreview = menu.querySelector('.menu-vehicle img');
+if (menuPreview) {
+  const menuFrames = {
+    'index.html':'001',
+    'vehicle.html':'001',
+    'technology.html':'006',
+    'about.html':'003',
+    'faq.html':'002',
+    'contact.html':'004',
+    'prebook.html':'009'
+  };
+  menu.querySelectorAll('nav a').forEach(link => {
+    const showPreview = () => {
+      const page = link.getAttribute('href').split('#')[0] || 'index.html';
+      const frame = menuFrames[page];
+      if (!frame) return;
+      menuPreview.classList.add('preview-changing');
+      window.setTimeout(() => {
+        menuPreview.src = 'assets/wren-turntable/frame-' + frame + '.jpg';
+        menuPreview.alt = 'Wren studio preview for ' + link.textContent.trim();
+        menuPreview.classList.remove('preview-changing');
+      }, motion.matches ? 0 : 120);
+    };
+    link.addEventListener('pointerenter', showPreview);
+    link.addEventListener('focus', showPreview);
+  });
+}
 // Preserve links shared before the sections became individual pages.
 const legacyPages = {explore:'vehicle',engineering:'technology',story:'about',faq:'faq',contact:'contact',prebook:'prebook',shock:'technology',careers:'about',feedback:'about',ownership:'vehicle'};
 if (document.body.dataset.page === 'index') {
@@ -38,6 +65,149 @@ if (document.body.dataset.page === 'index') {
 function styleHeader() { document.body.classList.toggle('past-top',window.scrollY>32); }
 window.addEventListener('scroll',styleHeader,{passive:true});
 styleHeader();
+function formatCounter(value, decimals, prefix, suffix) {
+  return prefix + value.toLocaleString('en-IN',{minimumFractionDigits:decimals,maximumFractionDigits:decimals}) + suffix;
+}
+function initCounters() {
+  const counters = all('[data-counter]');
+  if (!counters.length || motion.matches) return;
+  const startCounter = counter => {
+    if (counter.dataset.animated === 'true') return;
+    counter.dataset.animated = 'true';
+    const target = Number(counter.dataset.counter);
+    const decimals = Number(counter.dataset.decimals || 0);
+    const prefix = counter.dataset.prefix || '';
+    const suffix = counter.dataset.suffix || '';
+    const state = {value: 0};
+    const render = () => {counter.textContent = formatCounter(state.value,decimals,prefix,suffix);};
+    render();
+    if (window.gsap) {
+      window.gsap.to(state,{value:target,duration:1.35,ease:'power2.out',onUpdate:render});
+      return;
+    }
+    const startedAt = performance.now();
+    const tick = now => {
+      state.value = target * Math.min((now-startedAt)/1350,1);
+      render();
+      if (state.value < target) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  if (!('IntersectionObserver' in window)) {
+    counters.forEach(startCounter);
+    return;
+  }
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      startCounter(entry.target);
+      observer.unobserve(entry.target);
+    });
+  },{threshold:.6});
+  counters.forEach(counter => observer.observe(counter));
+}
+function initTelemetryChart() {
+  const canvas = $('#telemetry-chart');
+  if (!canvas) return;
+  const context = canvas.getContext('2d');
+  let animationFrame;
+  let active = !motion.matches;
+  const draw = timestamp => {
+    const bounds = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1,2);
+    const width = Math.max(1,Math.round(bounds.width*dpr));
+    const height = Math.max(1,Math.round(bounds.height*dpr));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    context.setTransform(dpr,0,0,dpr,0,0);
+    context.clearRect(0,0,bounds.width,bounds.height);
+    const progress = (timestamp || 0) / 1300;
+    const lines = [
+      {color:'#bfe967',offset:0,amplitude:.16},
+      {color:'#73cad3',offset:1.7,amplitude:.12},
+      {color:'#ff915d',offset:3.5,amplitude:.09}
+    ];
+    lines.forEach(line => {
+      context.beginPath();
+      for (let x=0;x<=bounds.width;x+=4) {
+        const point = x/bounds.width;
+        const y = bounds.height*(.5+Math.sin(point*10+progress+line.offset)*line.amplitude+Math.sin(point*23+progress*.65+line.offset)*.035);
+        if (x === 0) context.moveTo(x,y);
+        else context.lineTo(x,y);
+      }
+      context.strokeStyle = line.color;
+      context.lineWidth = 2;
+      context.stroke();
+    });
+    if (active) animationFrame = requestAnimationFrame(draw);
+  };
+  const redraw = () => draw(performance.now());
+  const setActive = shouldAnimate => {
+    if (active === shouldAnimate) return;
+    active = shouldAnimate;
+    if (active) animationFrame = requestAnimationFrame(draw);
+    else {
+      cancelAnimationFrame(animationFrame);
+      redraw();
+    }
+  };
+  draw(performance.now());
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => setActive(entry.isIntersecting && !motion.matches),{threshold:.12}).observe(canvas);
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(canvas);
+  else window.addEventListener('resize',redraw,{passive:true});
+  motion.addEventListener('change', () => setActive(!motion.matches));
+}
+function initGsapMotion() {
+  const intro = $('#site-intro');
+  if (motion.matches) {
+    if (intro) intro.hidden = true;
+    return;
+  }
+  if (!window.gsap || !window.ScrollTrigger) {
+    if (intro) setTimeout(() => {intro.hidden = true;},2000);
+    return;
+  }
+  const {gsap,ScrollTrigger} = window;
+  gsap.registerPlugin(ScrollTrigger);
+  if (intro) {
+    intro.style.animation = 'none';
+    gsap.timeline({defaults:{ease:'power3.out'}})
+      .from('.site-intro .eyebrow',{y:14,opacity:0,duration:.45})
+      .from('.site-intro-word',{y:32,opacity:0,duration:.7},'<.08')
+      .from('.site-intro span',{y:12,opacity:0,duration:.35},'<.25')
+      .to(intro,{opacity:0,duration:.45,delay:.15,onComplete:() => {intro.hidden = true;}});
+  }
+  const hero = $('#home');
+  if (hero) {
+    gsap.to(all('.cinematic-car'),{
+      scale:1.13,
+      xPercent:-3,
+      ease:'none',
+      scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}
+    });
+    gsap.to(hero.querySelector('.hero-shade'),{
+      opacity:.65,
+      ease:'none',
+      scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}
+    });
+  }
+  all('.spec-band dl>div,.intro-grid,.benefits article,.telemetry-copy,.telemetry-panel,.city-film-copy,.city-film-media,.reserve-finale h2').forEach(node => {
+    gsap.from(node,{
+      y:28,
+      opacity:0,
+      duration:.7,
+      ease:'power2.out',
+      scrollTrigger:{trigger:node,start:'top 84%',once:true}
+    });
+  });
+}
+initCounters();
+initTelemetryChart();
+initGsapMotion();
 if ($('#hero-video')) {
 const video = $('#hero-video');
 const play = $('#play');
@@ -94,21 +264,24 @@ motion.addEventListener('change', () => {
 });
 }
 if ($('#gallery')) {
-const front = ['front','Front three-quarter studio view'];
-const side = ['side','Side profile with enclosed cabin'];
-const exterior = [front,side,['head-on','Front grille and headlamps'],['rear','Rear view'],['above','Roof and vehicle footprint']];
+const turntableFrames = Array.from({length:9},(_,frame) => {
+  const number = String(frame+1).padStart(3,'0');
+  return ['assets/wren-turntable/frame-'+number+'.jpg','Wren studio turntable view '+(frame+1)+' of 9'];
+});
+const exterior = turntableFrames;
+const closeView = [turntableFrames[4]];
 const views = {
-  exterior: [exterior,'A character all its own.','Explore the Wren prototype from five angles.'],
-  interior: [[['cabin','Green and yellow seats seen through the Wren windscreen']],'Inside the cabin.','A closer look through the windscreen.'],
-  '360': [[side,exterior[4],exterior[3],front],'Design views.','Explore the profile, roof, rear and front.'],
-  dimensions: [[side],'Sized for city travel.','Approximate prototype dimensions.']
+  exterior: [exterior,'A character all its own.','Drag, swipe or use the controls to explore the supplied studio turntable views.'],
+  interior: [closeView,'A closer look.','A nearer studio view of the supplied Wren turntable sequence.'],
+  '360': [turntableFrames,'The supplied views.','Explore the nine supplied studio views, progressing from front three-quarter toward the left profile.'],
+  dimensions: [[turntableFrames.at(-1)],'Sized for city travel.','Approximate prototype dimensions.']
 };
 let items = exterior, index = 0;
 const box = $('#lightbox');
 function renderGallery() {
-  const [name,alt] = items[index];
+  const [source,alt] = items[index];
   for (const img of [$('#gallery-image'),box.querySelector('img')]) {
-    img.src = 'assets/wren-' + name + '.webp';
+    img.src = source;
     img.alt = alt;
   }
   all('[data-photo]').forEach(button=>button.setAttribute('aria-pressed',String(items===exterior && Number(button.dataset.photo)===index)));
@@ -132,16 +305,26 @@ for (const el of [$('#gallery'),box]) {
     step(e.key === 'ArrowLeft' ? -1 : 1);
   });
   let start, swiped = false;
-  el.addEventListener('touchstart',e => {start = e.touches[0];swiped = false;},{passive:true});
-  el.addEventListener('touchend',e => {
+  const canDrag = event => {
+    const button = event.target.closest('button');
+    return !button || button.id === 'expand';
+  };
+  el.addEventListener('pointerdown',e => {
+    if (!canDrag(e)) return;
+    start = {x:e.clientX,y:e.clientY};
+    swiped = false;
+    el.setPointerCapture?.(e.pointerId);
+  });
+  el.addEventListener('pointerup',e => {
     if (!start) return;
-    const x = e.changedTouches[0].clientX-start.clientX;
-    if (Math.abs(x)>50 && Math.abs(e.changedTouches[0].clientY-start.clientY)<40) {
+    const x = e.clientX-start.x;
+    if (Math.abs(x)>32 && Math.abs(e.clientY-start.y)<60) {
       step(x<0 ? 1 : -1);
       swiped = true;
     }
     start = null;
-  },{passive:true});
+  });
+  el.addEventListener('pointercancel',() => {start = null;});
   el.addEventListener('click',e => {if (swiped) {swiped=false;e.stopPropagation();}},true);
 }
 const tabs = all('[data-view]');
@@ -174,12 +357,149 @@ all('[data-photo]').forEach(button=>button.onclick=()=>{
   renderGallery();
 });
 }
+if ($('#gallery')) {
+  const interactiveGallery = $('#gallery');
+  const finishButtons = all('[data-finish]');
+  const xrayRange = $('#xray-range');
+  const xrayValue = $('#xray-value');
+  const featureCard = $('#feature-card');
+  const featureContent = {
+    battery: {
+      kicker:'ENERGY STORAGE',
+      title:'Battery zone',
+      copy:'Illustrative package location. Final architecture is unconfirmed.'
+    },
+    motor: {
+      kicker:'DRIVETRAIN',
+      title:'Motor zone',
+      copy:'Illustrative location only. Final architecture is unconfirmed.'
+    },
+    suspension: {
+      kicker:'RIDE SYSTEM',
+      title:'Suspension zone',
+      copy:'Explore the regenerative suspension principle on the Technology page.'
+    }
+  };
+  function setFinish(button) {
+    finishButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    interactiveGallery.dataset.finish = button.dataset.finish;
+    $('#lightbox').dataset.finish = button.dataset.finish;
+  }
+  finishButtons.forEach(button => button.addEventListener('click', () => setFinish(button)));
+  function renderXray() {
+    const value = Number(xrayRange.value);
+    interactiveGallery.style.setProperty('--xray-progress', value / 100);
+    xrayValue.textContent = value + '%';
+  }
+  xrayRange.addEventListener('input', renderXray);
+  renderXray();
+  $('#night-toggle').addEventListener('click', event => {
+    const active = interactiveGallery.dataset.night !== 'true';
+    interactiveGallery.dataset.night = String(active);
+    event.currentTarget.setAttribute('aria-pressed', String(active));
+    event.currentTarget.textContent = active ? 'Day studio' : 'Night studio';
+  });
+  $('#layout-toggle').addEventListener('click', event => {
+    const active = interactiveGallery.dataset.layout !== 'true';
+    interactiveGallery.dataset.layout = String(active);
+    event.currentTarget.setAttribute('aria-pressed', String(active));
+    event.currentTarget.textContent = active ? 'Exterior view' : 'See inside';
+  });
+  all('[data-hotspot]').forEach(button => button.addEventListener('click', () => {
+    const detail = featureContent[button.dataset.hotspot];
+    $('#feature-kicker').textContent = detail.kicker;
+    $('#feature-title').textContent = detail.title;
+    $('#feature-copy').textContent = detail.copy;
+    featureCard.hidden = false;
+    featureCard.querySelector('#feature-close').focus();
+  }));
+  $('#feature-close').addEventListener('click', () => { featureCard.hidden = true; });
+  const assemblyStage = $('#assembly-stage');
+  const assemblyRange = $('#assembly-range');
+  const assemblyToggle = $('#assembly-toggle');
+  function renderAssembly() {
+    const value = Number(assemblyRange.value);
+    assemblyStage.style.setProperty('--assembly-progress', value / 100);
+    const exploded = value > 50;
+    assemblyToggle.textContent = exploded ? 'Assemble the view' : 'Explode the view';
+    assemblyToggle.setAttribute('aria-pressed', String(exploded));
+  }
+  function animateAssembly(target) {
+    const start = Number(assemblyRange.value);
+    if (motion.matches || start === target) {
+      assemblyRange.value = target;
+      renderAssembly();
+      return;
+    }
+    const started = performance.now();
+    const tick = now => {
+      const progress = Math.min((now - started) / 520, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      assemblyRange.value = String(start + (target - start) * eased);
+      renderAssembly();
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  assemblyRange.addEventListener('input', renderAssembly);
+  assemblyToggle.addEventListener('click', () => {
+    animateAssembly(Number(assemblyRange.value) > 50 ? 0 : 100);
+  });
+  renderAssembly();
+  const parkingStage = $('#parking-stage');
+  const parkingRange = $('#parking-range');
+  function renderParking() {
+    parkingStage.style.setProperty('--parking-position', parkingRange.value + '%');
+  }
+  parkingRange.addEventListener('input', renderParking);
+  renderParking();
+  const speedRange = $('#speed-range');
+  const passengerRange = $('#passenger-range');
+  const acToggle = $('#ac-toggle');
+  function renderRangeScenario() {
+    const speed = Number(speedRange.value);
+    const passengers = Number(passengerRange.value);
+    const range = Math.max(30, Math.round(100 - (speed - 20) * .6 - (passengers - 1) * 7 - (acToggle.checked ? 9 : 0)));
+    $('#speed-value').textContent = speed + ' km/h';
+    $('#passenger-value').textContent = passengers;
+    $('#range-value').textContent = range + ' km';
+    $('#range-arc').style.setProperty('--range-percent', range + '%');
+  }
+  [speedRange, passengerRange, acToggle].forEach(control => control.addEventListener('input', renderRangeScenario));
+  renderRangeScenario();
+}
 const captions = {compression:'A road input brings the wheel closer to the vehicle body.',rebound:'The wheel and body move apart as the suspension extends.',recovery:'A regenerative mechanism could convert some suspension motion into electrical energy.'};
 all('[data-motion]').forEach(button => button.onclick = () => {
   all('[data-motion]').forEach(el => el.setAttribute('aria-pressed',String(el===button)));
   $('.shock-art').dataset.state = button.dataset.motion;
   $('#shock-caption').textContent = captions[button.dataset.motion];
 });
+if ($('#road-bump')) {
+  const roadBump = $('#road-bump');
+  const shockArt = $('.shock-art');
+  const roadOutput = $('#road-bump-value');
+  function renderRoadBump() {
+    const value = Number(roadBump.value);
+    shockArt.style.setProperty('--damper-shift', (50 - value) * .36 + 'px');
+    shockArt.style.setProperty('--wheel-shift', (value - 50) * .16 + 'px');
+    roadOutput.textContent = value + '%';
+  }
+  roadBump.addEventListener('input', renderRoadBump);
+  renderRoadBump();
+}
+if (all('[data-energy-mode]').length) {
+  const energyCaptions = {
+    drive:'Illustrative drive mode: stored energy moves toward the motor.',
+    coast:'Illustrative coast mode: the energy path settles while the vehicle rolls.',
+    brake:'Illustrative brake mode: recovered energy is shown returning toward storage.',
+    charge:'Illustrative charge mode: external energy is shown moving toward storage.'
+  };
+  all('[data-energy-mode]').forEach(button => button.addEventListener('click', () => {
+    all('[data-energy-mode]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    $('.shock-art').dataset.energyMode = button.dataset.energyMode;
+    $('#energy-mode-caption').textContent = energyCaptions[button.dataset.energyMode];
+  }));
+}
 
 const enquiry = $('#enquiry-form');
 const titles = {careers:'Build with Wren.',feedback:'Share your perspective.',contact:'Contact Wren.',prebook:'Pre-book interest.'};
