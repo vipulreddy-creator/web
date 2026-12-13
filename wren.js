@@ -77,6 +77,22 @@ motion.addEventListener('change', () => {
 updateTicker();
 
 }
+if ($('#city-film-video')) {
+const cityFilm = $('#city-film-video');
+const startCityFilm = () => cityFilm.play().catch(() => {});
+if (!motion.matches && 'IntersectionObserver' in window) {
+  const cityFilmObserver = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) startCityFilm();
+    else cityFilm.pause();
+  }, {threshold: .2});
+  cityFilmObserver.observe(cityFilm);
+} else if (!motion.matches) {
+  startCityFilm();
+}
+motion.addEventListener('change', () => {
+  if (motion.matches) cityFilm.pause();
+});
+}
 if ($('#gallery')) {
 const front = ['front','Front three-quarter studio view'];
 const side = ['side','Side profile with enclosed cabin'];

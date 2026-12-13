@@ -67,3 +67,12 @@ body{background:var(--ivory)}
 .faq-page{max-width:65rem;margin:auto!important}.contact-page{max-width:65rem}.gallery img{transition:opacity .2s}.faq-page details[open] p{animation:entry .25s}
 @media(max-width:760px){.page-opener{grid-template-columns:1fr;gap:1rem;padding:7rem 6vw 2rem}.page-opener h1{margin:.5rem 0}.page-opener img{aspect-ratio:2}.hero-copy{max-width:90%;bottom:15%;left:5%}.hero-copy h1{font-size:clamp(2.4rem,9vw,3.7rem)}.hero .hero-poster,.hero video.ready{top:0;height:68%;width:100%;object-fit:cover;object-position:52% center}.hero-shade{background:linear-gradient(0deg,#092620 0%,#092620fa 24%,#092620b0 43%,transparent 66%)}.hero-label{top:6rem}.hero-deck{max-width:34ch}.hero-actions{gap:.5rem}.hero-actions a{padding:.65rem .85rem;font-size:.85rem}.hero .play{bottom:1.2rem}.chapters{display:block}.chapter-stage{display:none}.intro .benefits article{min-height:0;padding:0 0 2.8rem}.benefits article img{display:block;width:100%;aspect-ratio:1.6;object-fit:contain;margin-bottom:1.1rem}.intro .benefits h3{font-size:2rem}.tech-scenes article{display:flex;flex-direction:column;align-items:stretch}.tech-scenes article:nth-child(even) img{order:0}.tech-scenes{gap:2rem}.tech-scenes h2{font-size:2.2rem}.spec-band dl{grid-template-columns:1fr 1fr}.reserve-finale h2{font-size:2.8rem}}
 @media(prefers-reduced-motion:reduce){.stage-image,.chapters,.stage-meter i{transition:none}}
+
+/* The supporting film pairs an everyday arrival moment with the city-use story. */
+.city-film{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:clamp(2rem,6vw,7rem);align-items:center}
+.city-film-copy{max-width:35rem}
+.city-film-media{margin:0;position:relative;overflow:hidden;background:#152521}
+.city-film-media video{display:block;width:100%;aspect-ratio:1.75;object-fit:cover}
+.city-film-media figcaption{position:absolute;right:0;bottom:0;margin:0;padding:.65rem .85rem;background:#102a24;color:var(--ivory);font-size:.64rem}
+@media(max-width:760px){.city-film{display:flex;flex-direction:column;align-items:stretch;gap:1.8rem}.city-film-media video{aspect-ratio:1.48;object-position:center}.city-film-media figcaption{font-size:.58rem}}
+@media(prefers-reduced-motion:reduce){.city-film-media video{display:none}.city-film-media{aspect-ratio:1.75;background:center/cover no-repeat url('assets/wren2-video-poster.jpg')}}
