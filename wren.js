@@ -519,7 +519,7 @@ function setError(input,message) {
   hint.textContent = message;
   input.setAttribute('aria-invalid',String(Boolean(message)));
 }
-for (const form of [enquiry,$('#newsletter')].filter(Boolean)) {
+for (const form of [enquiry,$('#newsletter')]) {
   const fields = [...form.querySelectorAll('input,textarea,select')];
   for (const field of fields) {
     const hint = document.createElement('small');
@@ -557,11 +557,11 @@ for (const form of [enquiry,$('#newsletter')].filter(Boolean)) {
       const response = await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
       const result = await response.json();
       if (!response.ok || result.ok!==true || !result.reference) throw Error();
-      status.textContent=kind==='prebook' ? 'Your interest has been recorded. No payment was taken. Your reference is '+result.reference+'.' : 'Received. Your reference is '+result.reference+'.';
+      status.textContent='Received. Your reference is '+result.reference+'.';
       form.reset();
       delete form.dataset.key;
     } catch {
-      status.textContent='We couldn’t save your request. Please try again or contact the team.';
+      status.textContent='Receipt could not be confirmed. Your entries are still here.';
     } finally {
       form.removeAttribute('aria-busy');
       submit.disabled=false;

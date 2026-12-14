@@ -396,7 +396,8 @@ def security_headers():
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; script-src 'self'; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "script-src 'self' https://cdn.jsdelivr.net; "
             "connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'self'; form-action 'self'",
         ),

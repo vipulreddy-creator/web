@@ -118,10 +118,3 @@ footer.wren-footer{--wf-bg:#EEF3F1;--wf-ink:#0B1118;--wf-text:#1B2A30;--wf-muted
   .wren-footer *{transition:none!important}
 }
 @media(min-width:761px){.wf-actions{margin-top:clamp(2rem,4vw,3.25rem)}.wf-curve{top:clamp(.6rem,1.6vw,1.4rem)}}
-
-/* Footer: newsletter unavailable state (scoped separately; footer stays light) */
-.wren-footer .wf-news-unavailable{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.75rem 2rem}
-.wren-footer .wf-news-status{justify-self:end;max-width:62ch;margin:0;color:#1B2A30!important;font-size:.95rem;text-align:right}
-.wren-footer .wf-news-status a{display:inline-block;padding:.45rem 0;color:#0E5A48!important;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-
-@media(max-width:760px){.wren-footer .wf-news-unavailable{grid-template-columns:1fr}.wren-footer .wf-news-status{justify-self:start;text-align:left}}

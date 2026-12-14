@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parent
 out = root / 'dist'
 if out.exists(): shutil.rmtree(out)
 out.mkdir()
-for name in ['index.html','vehicle.html','technology.html','about.html','faq.html','contact.html','prebook.html','wren.css','wren.js','wren-motion.css','wren-motion.js','wren-menu.css','wren-menu.js','wren-footer.css','wren-upgrade.css','wren-upgrade.js','wren-savings.js','wren-logo.svg','wren-logo-light.svg','wren-logo-compact.svg','wren-logo-compact-light.svg','wren-mark.svg','wren-mark-light.svg','favicon.svg','favicon-32.png','apple-touch-icon.png','wren-config.js','styles.css','script.js','shock-absorber.html','privacy-policy.html','terms.html','unsubscribe.html']:
+for name in ['index.html','vehicle.html','technology.html','about.html','faq.html','contact.html','prebook.html','wren.css','wren.js','wren-motion.css','wren-motion.js','wren-menu.css','wren-menu.js','wren-footer.css','wren-logo.svg','wren-logo-light.svg','wren-logo-compact.svg','wren-logo-compact-light.svg','wren-mark.svg','wren-mark-light.svg','favicon.svg','favicon-32.png','apple-touch-icon.png','wren-config.js','styles.css','script.js','shock-absorber.html','privacy-policy.html','terms.html','unsubscribe.html']:
     shutil.copy2(root / name, out / name)
 shutil.copytree(root / 'assets', out / 'assets', ignore=shutil.ignore_patterns('legacy-study.*'))
 (out / 'wren-config.js').write_text('window.wrenForms = {};\n')
