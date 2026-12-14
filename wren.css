@@ -139,3 +139,6 @@ html{background:var(--background);scroll-padding-top:100px}body{min-width:320px;
 .footer-top .brand-logo{height:68px}
 @media(max-width:700px){.nav .brand-logo{height:32px}.footer-top .brand-logo{height:54px}}
 @media(max-width:360px){.nav .brand-logo{height:28px}}
+
+/* Specification bar: three targets (price removed) */
+.spec-band dl{grid-template-columns:repeat(3,minmax(0,1fr))}
