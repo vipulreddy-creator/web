@@ -313,7 +313,10 @@ for (const el of [$('#gallery'),box]) {
     if (!canDrag(e)) return;
     start = {x:e.clientX,y:e.clientY};
     swiped = false;
-    el.setPointerCapture?.(e.pointerId);
+  });
+  // Capture only once a drag has started, so a plain click still reaches #expand and opens the lightbox.
+  el.addEventListener('pointermove',e => {
+    if (start && !el.hasPointerCapture?.(e.pointerId) && Math.abs(e.clientX-start.x)>8) el.setPointerCapture?.(e.pointerId);
   });
   el.addEventListener('pointerup',e => {
     if (!start) return;
@@ -325,6 +328,7 @@ for (const el of [$('#gallery'),box]) {
     start = null;
   });
   el.addEventListener('pointercancel',() => {start = null;});
+  el.addEventListener('dragstart',e => e.preventDefault()); // no native image drag; the turntable handles dragging
   el.addEventListener('click',e => {if (swiped) {swiped=false;e.stopPropagation();}},true);
 }
 const tabs = all('[data-view]');

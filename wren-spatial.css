@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Wren spatial showroom: vehicle.html#explore only.
+   Every rule is scoped to #explore.wren-spatial. Functional behaviour stays in wren.js;
+   wren-spatial.js adds per-frame hotspot anchors and restrained decorative depth.
+   ========================================================================== */
+#explore.wren-spatial{--sp-bg:#0B1118;--sp-s1:#111B24;--sp-s2:#1B2833;--sp-mint:#9DF5CA;--sp-mint-hover:#B9FFDD;--sp-text:#EDF3F5;--sp-muted:#B6C4CE;
+  --sp-line:rgba(237,243,245,.14);--sp-line-strong:rgba(237,243,245,.38);--sp-x:0;--sp-y:0;color:var(--sp-text)}
+#explore.wren-spatial .section-heading h2{font-family:"Sora",system-ui,sans-serif}
+#explore.wren-spatial .section-heading p:not(.eyebrow){color:var(--sp-muted);font-family:"DM Sans",system-ui,sans-serif}
+#explore.wren-spatial :focus-visible{outline:2px solid var(--sp-mint);outline-offset:3px}
+
+/* Tabs: clear selected state and focus */
+#explore.wren-spatial .tabs{gap:.4rem;border-bottom:0;margin-bottom:1.25rem;padding:.35rem;border:1px solid var(--sp-line);border-radius:999px;background:var(--sp-s1);width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#explore.wren-spatial .tabs::-webkit-scrollbar{display:none}
+#explore.wren-spatial .tabs button{min-height:44px;padding:0 1.1rem;border:0;border-radius:999px;color:var(--sp-muted);font:600 .9rem/1 "DM Sans",system-ui,sans-serif;white-space:nowrap;transition:background .2s,color .2s}
+#explore.wren-spatial .tabs button:hover{color:var(--sp-text);background:var(--sp-s2)}
+#explore.wren-spatial .tabs button[aria-selected=true]{background:var(--sp-mint);color:var(--sp-bg)}
+
+/* Stage: vehicle in the centre, floating panels in the side margins */
+#explore.wren-spatial .spatial-stage{position:relative;display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,4.2fr) minmax(170px,1fr);
+  grid-template-rows:1fr 1fr;align-items:start;column-gap:0;isolation:isolate}
+#explore.wren-spatial .spatial-specs{display:contents}
+#explore.wren-spatial #gallery{grid-column:2;grid-row:1/3;position:relative;z-index:1;margin:0;border:0;background:transparent;touch-action:pan-y;
+  transform:perspective(1400px) rotateY(calc(var(--sp-x) * 2deg)) rotateX(calc(var(--sp-y) * -2deg));transition:transform .35s ease-out}
+#explore.wren-spatial #expand{display:block;width:100%;padding:0;border:0;isolation:isolate;cursor:grab;
+  background:radial-gradient(ellipse 58% 60% at 50% 56%,#F3F7F6 0,#E3EBEA 38%,#A9BCBC 60%,#3A4F57 80%,var(--sp-bg) 97%);
+  -webkit-mask-image:radial-gradient(ellipse 66% 68% at 50% 54%,#000 66%,transparent 100%);mask-image:radial-gradient(ellipse 66% 68% at 50% 54%,#000 66%,transparent 100%)}
+#explore.wren-spatial #expand:active{cursor:grabbing}
+#explore.wren-spatial #gallery-image{display:block;width:100%;height:auto;min-height:0;aspect-ratio:1672/941;object-fit:contain;mix-blend-mode:multiply}
+#explore.wren-spatial .turntable-gallery[data-night=true]{background:transparent}
+#explore.wren-spatial .turntable-gallery[data-night=true] #expand{background:radial-gradient(ellipse 58% 60% at 50% 56%,#1D3238 0,#0D1A1E 70%,var(--sp-bg) 97%)}
+#explore.wren-spatial .turntable-gallery[data-night=true] #gallery-image{mix-blend-mode:screen}
+
+/* Floating specification panels */
+#explore.wren-spatial .spatial-panel{position:relative;z-index:2;padding:1.05rem 1.15rem 1.1rem;border-radius:16px;border:1px solid var(--sp-line);
+  background:rgba(17,27,36,.74);box-shadow:0 1.25rem 2.5rem rgba(0,0,0,.35);
+  transform:translate3d(calc(var(--sp-x) * var(--depth,6px)),calc(var(--sp-y) * var(--depth,6px)),0);transition:transform .35s ease-out}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  #explore.wren-spatial .spatial-panel{background:rgba(17,27,36,.62);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1)}
+}
+#explore.wren-spatial .spatial-panel-range{grid-column:1;grid-row:1;margin:12% -2.5rem 0 0;--depth:6px}
+#explore.wren-spatial .spatial-panel-width{grid-column:3;grid-row:1;margin:6% 0 0 -2.5rem;--depth:-5px}
+#explore.wren-spatial .spatial-panel-seating{grid-column:3;grid-row:2;align-self:end;margin:0 0 10% -2.5rem;--depth:-4px}
+#explore.wren-spatial .spatial-panel p{margin:0}
+#explore.wren-spatial .spatial-panel-kicker{display:flex;align-items:center;gap:.5rem;color:var(--sp-muted);font:700 .7rem/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:.16em}
+#explore.wren-spatial .spatial-panel-kicker:before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:var(--sp-mint)}
+#explore.wren-spatial .spatial-panel-value{margin-top:.45rem!important;color:var(--sp-text);font:600 clamp(1.55rem,2.2vw,2.1rem)/1.1 "Sora",system-ui,sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#explore.wren-spatial .spatial-panel-note{margin-top:.35rem!important;color:var(--sp-muted);font:500 .85rem/1.4 "DM Sans",system-ui,sans-serif}
+
+/* Hotspots: mint ring markers with clear labels, anchored per frame by wren-spatial.js */
+#explore.wren-spatial .feature-hotspot{position:absolute;z-index:3;left:var(--hx,50%);top:var(--hy,60%);display:inline-flex;align-items:center;gap:.35rem;
+  min-height:44px;padding:0 .2rem 0 0;border:0;background:transparent;color:var(--sp-text);font:600 .8rem/1 "DM Sans",system-ui,sans-serif;letter-spacing:.02em;
+  transform:translate(-22px,-50%);transition:none}
+#explore.wren-spatial .feature-hotspot:before{display:none}
+#explore.wren-spatial .feature-hotspot[hidden]{display:none}
+#explore.wren-spatial .turntable-gallery[data-layout=true] .feature-hotspot{left:calc(57% + (var(--hx,50%) - 57%) * 1.08);top:calc(52% + (var(--hy,60%) - 52%) * 1.08)}
+#explore.wren-spatial .spatial-ring{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center}
+#explore.wren-spatial .spatial-ring:before{content:"";width:22px;height:22px;border-radius:50%;border:2px solid var(--sp-mint);background:rgba(11,17,24,.55);box-shadow:0 0 0 4px rgba(157,245,202,.18);transition:background .2s,box-shadow .2s,transform .2s}
+#explore.wren-spatial .spatial-ring:after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:var(--sp-mint)}
+#explore.wren-spatial .spatial-hotspot-label{padding:.42rem .65rem;border-radius:999px;border:1px solid rgba(157,245,202,.55);background:rgba(11,17,24,.86);color:var(--sp-text);white-space:nowrap;transition:background .2s,color .2s}
+#explore.wren-spatial .feature-hotspot:hover .spatial-ring:before{transform:scale(1.12)}
+#explore.wren-spatial .feature-hotspot:hover .spatial-hotspot-label{border-color:var(--sp-mint)}
+#explore.wren-spatial .feature-hotspot.is-active .spatial-ring:before{background:var(--sp-mint);box-shadow:0 0 0 6px rgba(157,245,202,.28)}
+#explore.wren-spatial .feature-hotspot.is-active .spatial-ring:after{background:var(--sp-bg)}
+#explore.wren-spatial .feature-hotspot.is-active .spatial-hotspot-label{background:var(--sp-mint);border-color:var(--sp-mint);color:var(--sp-bg)}
+#explore.wren-spatial .feature-hotspot:focus-visible{outline:0}
+#explore.wren-spatial .feature-hotspot:focus-visible .spatial-hotspot-label{outline:2px solid var(--sp-mint);outline-offset:3px}
+
+/* Feature panel (readable, opened on activation; never hover-only) */
+#explore.wren-spatial .spatial-feature{position:relative;grid-column:1;grid-row:2;align-self:end;z-index:4;inset:auto;width:auto;margin:0 -2.5rem 8% 0;padding:1.15rem 1.2rem 1.2rem;
+  border-radius:16px;border:1px solid rgba(157,245,202,.45);background:var(--sp-s1);color:var(--sp-text);box-shadow:0 1.25rem 2.5rem rgba(0,0,0,.4)}
+#explore.wren-spatial .spatial-feature[hidden]{display:none}
+#explore.wren-spatial .spatial-feature .eyebrow{margin:0;color:var(--sp-mint)}
+#explore.wren-spatial .spatial-feature h3{margin:.4rem 2.2rem .45rem 0;color:var(--sp-text);font:600 1.15rem/1.25 "Sora",system-ui,sans-serif;letter-spacing:-.02em}
+#explore.wren-spatial .spatial-feature #feature-copy{margin:0;color:var(--sp-muted);font-size:.92rem;line-height:1.55}
+#explore.wren-spatial .spatial-feature #feature-close{position:absolute;top:.4rem;right:.4rem;width:44px;height:44px;border-radius:50%;color:var(--sp-text);font-size:1.4rem;line-height:1}
+#explore.wren-spatial .spatial-feature #feature-close:hover{background:var(--sp-s2)}
+#explore.wren-spatial .spatial-feature-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;color:var(--sp-mint);font-weight:600;font-size:.92rem}
+#explore.wren-spatial .spatial-feature-link[hidden]{display:none}
+#explore.wren-spatial .spatial-feature-link:hover{color:var(--sp-mint-hover)}
+#explore.wren-spatial .spatial-feature .spatial-feature-note{margin:.35rem 0 0;color:var(--sp-muted);font-size:.78rem}
+
+/* Control dock */
+#explore.wren-spatial .spatial-dock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem 1.75rem;margin:1.25rem 0 0;padding:.75rem 1rem;
+  border-radius:16px;border:1px solid var(--sp-line);background:var(--sp-s1)}
+#explore.wren-spatial .spatial-drag{display:inline-flex;align-items:center;gap:.6rem;margin:0;color:var(--sp-muted);font:600 .78rem/1 "DM Sans",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#explore.wren-spatial .spatial-drag-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--sp-line-strong);color:var(--sp-mint);font-size:1rem;letter-spacing:0}
+#explore.wren-spatial .gallery-controls{position:static;display:flex;align-items:center;gap:.6rem;padding:0;border:0;background:transparent;color:var(--sp-text)}
+#explore.wren-spatial .gallery-controls button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--sp-line-strong);color:var(--sp-text);font-size:1.5rem;line-height:1;transition:border-color .2s,background .2s,color .2s}
+#explore.wren-spatial .gallery-controls button:hover:not(:disabled){border-color:var(--sp-mint);color:var(--sp-mint)}
+#explore.wren-spatial .gallery-controls button:disabled{opacity:.4;cursor:not-allowed}
+#explore.wren-spatial #gallery-count{min-width:3.6rem;text-align:center;color:var(--sp-text);font:600 .95rem/1 "DM Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#explore.wren-spatial .spatial-finish{display:grid;gap:.4rem;justify-items:start}
+#explore.wren-spatial .finish-picker{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+#explore.wren-spatial .spatial-finish-label{width:100%;margin:0 0 .1rem;color:var(--sp-muted);font:700 .68rem/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:.16em}
+#explore.wren-spatial .finish-swatch{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .9rem 0 .55rem;border-radius:999px;border:1px solid var(--sp-line-strong);
+  background:transparent;color:var(--sp-text);font:600 .85rem/1 "DM Sans",system-ui,sans-serif;transform:none;transition:border-color .2s,background .2s}
+#explore.wren-spatial .finish-swatch:hover{background:var(--sp-s2);color:var(--sp-text);transform:none}
+#explore.wren-spatial .finish-swatch[aria-pressed=true]{border-color:var(--sp-mint);background:rgba(157,245,202,.1);color:var(--sp-text)}
+#explore.wren-spatial .finish-swatch i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(237,243,245,.5)}
+#explore.wren-spatial .finish-swatch[aria-pressed=true] i{border-color:var(--sp-mint);box-shadow:0 0 0 2px var(--sp-bg),0 0 0 4px var(--sp-mint)}
+#explore.wren-spatial .finish-teal i{background:#2F6E73}
+#explore.wren-spatial .finish-silver i{background:#B9C3C7}
+#explore.wren-spatial .finish-sunset i{background:#C9653E}
+#explore.wren-spatial .spatial-finish-note{margin:0;color:var(--sp-muted);font-size:.8rem;line-height:1.4}
+
+/* Secondary studio tools (existing controls, restyled) */
+#explore.wren-spatial .spatial-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.5rem;margin-top:.85rem}
+#explore.wren-spatial .showroom-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+#explore.wren-spatial .showroom-actions button{min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--sp-line-strong);background:transparent;color:var(--sp-muted);font:600 .85rem/1 "DM Sans",system-ui,sans-serif;transform:none}
+#explore.wren-spatial .showroom-actions button:hover{color:var(--sp-text);background:var(--sp-s2);transform:none}
+#explore.wren-spatial .showroom-actions button[aria-pressed=true]{border-color:var(--sp-mint);color:var(--sp-text);background:rgba(157,245,202,.1)}
+#explore.wren-spatial .xray-control{display:flex;align-items:center;gap:.75rem;margin:0;min-height:44px;color:var(--sp-muted);font:600 .85rem/1 "DM Sans",system-ui,sans-serif}
+#explore.wren-spatial .xray-control input{width:min(14rem,40vw);accent-color:var(--sp-mint)}
+#explore.wren-spatial .spatial-disclaimer{margin:1.1rem 0 0}
+
+/* One canonical thumbnail strip */
+#explore.wren-spatial .photo-strip{gap:.5rem;margin-top:1.25rem}
+#explore.wren-spatial .photo-strip button{width:clamp(56px,9vw,104px);height:60px;padding:3px;border-radius:10px;border:2px solid transparent;background:var(--sp-s1)}
+#explore.wren-spatial .photo-strip button:hover{border-color:var(--sp-line-strong)}
+#explore.wren-spatial .photo-strip button[aria-pressed=true]{border-color:var(--sp-mint)}
+#explore.wren-spatial .photo-strip img{border-radius:7px;background:#E9EFEE}
+
+/* Tablet: narrower margins for the panels */
+@media(max-width:1180px){
+  #explore.wren-spatial .spatial-stage{grid-template-columns:minmax(150px,1fr) minmax(0,3.4fr) minmax(150px,1fr)}
+  #explore.wren-spatial .spatial-panel{padding:.85rem .95rem}
+  #explore.wren-spatial .feature-hotspot{font-size:.74rem}
+}
+/* Mobile and small tablets: vehicle first, panels stacked beneath, controls below */
+@media(max-width:860px){
+  #explore.wren-spatial .tabs{width:100%;border-radius:14px}
+  #explore.wren-spatial .spatial-stage{display:flex;flex-direction:column;gap:.75rem}
+  #explore.wren-spatial #gallery{order:1;transform:none;display:flex;flex-wrap:wrap;gap:.5rem}
+  #explore.wren-spatial #expand{width:100%}
+  #explore.wren-spatial .xray-layer{bottom:auto;aspect-ratio:1672/941}
+  /* Hotspots become a labelled row under the image so markers never overlap the vehicle or each other */
+  #explore.wren-spatial .feature-hotspot{position:static;transform:none;padding-right:.35rem;border:1px solid var(--sp-line-strong);border-radius:999px;background:var(--sp-s1)}
+  #explore.wren-spatial .feature-hotspot .spatial-hotspot-label{padding:0;border:0;background:transparent}
+  #explore.wren-spatial .feature-hotspot.is-active{border-color:var(--sp-mint);background:rgba(157,245,202,.12)}
+  #explore.wren-spatial .feature-hotspot.is-active .spatial-hotspot-label{background:transparent;color:var(--sp-text)}
+  #explore.wren-spatial .spatial-feature{order:2;margin:0}
+  #explore.wren-spatial .spatial-specs{order:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;width:100%;align-self:stretch}
+  #explore.wren-spatial .spatial-panel{grid-column:auto;grid-row:auto;align-self:stretch;margin:0;transform:none;padding:.85rem .9rem}
+  #explore.wren-spatial .spatial-panel-value{font-size:1.35rem;white-space:normal}
+  #explore.wren-spatial .spatial-dock{flex-direction:column;align-items:stretch}
+  #explore.wren-spatial .gallery-controls{justify-content:space-between}
+}
+@media(max-width:560px){
+  #explore.wren-spatial .spatial-specs{grid-template-columns:1fr}
+  #explore.wren-spatial .spatial-panel{display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:1rem}
+  #explore.wren-spatial .spatial-panel-value{grid-column:2;grid-row:1/3;margin:0!important;text-align:right}
+  #explore.wren-spatial .finish-swatch{padding-right:.75rem}
+  #explore.wren-spatial .xray-control{flex-wrap:wrap}
+  #explore.wren-spatial .xray-control input{width:100%}
+}
+
+/* Decorative motion off for reduced motion and touch devices */
+@media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){
+  #explore.wren-spatial #gallery,#explore.wren-spatial .spatial-panel{transform:none!important;transition:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #explore.wren-spatial *{transition:none!important;animation:none!important}
+}
