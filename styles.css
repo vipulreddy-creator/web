@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap');
+
 :root {
   color-scheme: dark;
   --color-background: #202526;
@@ -4938,3 +4940,158 @@ body.shock-product-page .site-header:not(.is-scrolled) .primary-nav a[aria-curre
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Midnight + Mint shared treatment for engineering and legal pages. */
+:root {
+  color-scheme: dark;
+  --background: #0B1118;
+  --surface: #111B24;
+  --surface-raised: #1B2833;
+  --text-primary: #EDF3F5;
+  --text-secondary: #B6C4CE;
+  --accent: #9DF5CA;
+  --accent-hover: #B9FFDD;
+  --border: rgba(237, 243, 245, 0.12);
+  --color-background: var(--background);
+  --color-background-raised: var(--surface);
+  --color-surface: var(--surface-raised);
+  --color-frame-backdrop: #14212a;
+  --color-text: var(--text-primary);
+  --color-text-muted: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-accent-warm: #7bb7ad;
+  --color-border: var(--border);
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-interface: "DM Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", "SFMono-Regular", Consolas, monospace;
+  --ink: var(--background);
+  --ink-deep: #070c11;
+  --ink-soft: var(--surface-raised);
+  --paper: #14212a;
+  --paper-light: #dfe9ed;
+  --white: var(--text-primary);
+  --muted: var(--text-secondary);
+  --lime: var(--accent);
+  --warm: #7bb7ad;
+  --line: var(--border);
+  --line-dark: var(--border);
+}
+
+body {
+  background: radial-gradient(circle at 78% -8%, #203945 0, transparent 33rem), var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+}
+
+h1, h2, h3, h4, .brand-name {
+  font-family: var(--font-display);
+}
+
+.site-header,
+.site-header.is-scrolled {
+  border-bottom: 1px solid var(--border);
+  background: rgba(11, 17, 24, .86);
+  backdrop-filter: blur(18px);
+}
+
+.site-header.is-scrolled {
+  color: var(--text-primary);
+}
+
+.primary-nav a:not(.nav-cta) {
+  color: var(--text-secondary);
+}
+
+.primary-nav a:not(.nav-cta):hover,
+.primary-nav a[aria-current="location"]:not(.nav-cta) {
+  color: var(--accent);
+}
+
+.nav-cta,
+.site-header.is-scrolled .nav-cta,
+.button-lime {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #07130f;
+}
+
+.nav-cta:hover,
+.button-lime:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: #07130f;
+}
+
+.shock-product-hero,
+.product-overview,
+.product-story,
+.legal-content,
+.site-footer {
+  background-color: var(--background);
+}
+
+.shock-product-hero {
+  background-image: radial-gradient(circle at 82% 30%, #203d43 0, transparent 28rem), linear-gradient(135deg, #0b1118, #101b22);
+}
+
+.shock-hero-lead,
+.legal-content > p,
+.legal-content li,
+.legal-content h2 + p,
+.site-footer {
+  color: var(--text-secondary);
+}
+
+.shock-hero-visual,
+.product-visual,
+.spec-item,
+.field-control,
+.enquire-form .field,
+.legal-content {
+  border-color: var(--border);
+}
+
+.spec-item,
+.field-control,
+.enquire-form .field {
+  background: var(--surface);
+}
+
+.field-control input,
+.enquire-form input,
+.enquire-form textarea,
+.enquire-form select {
+  color: var(--text-primary);
+  background: #0b1118;
+}
+
+.field-control:focus-within,
+.enquire-form .field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(157, 245, 202, .12);
+}
+
+.section-kicker,
+.eyebrow,
+.text-link,
+.spec-item summary i {
+  color: var(--accent);
+}
+
+.site-footer,
+.legal-content {
+  border-color: var(--border);
+}
+
+@media (max-width: 720px) {
+  .site-header,
+  .site-header.is-scrolled {
+    background: rgba(11, 17, 24, .94);
+  }
+}
+
+/* Wren logo (assets/brand) */
+.brand:has(.brand-logo){gap:0;line-height:0;min-height:44px;align-items:center}
+.brand-logo{display:block;width:auto;height:38px;max-width:none}
+.brand-footer .brand-logo{height:64px}
+@media(max-width:700px){.brand-logo{height:32px}.brand-footer .brand-logo{height:52px}}
