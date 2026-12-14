@@ -473,11 +473,6 @@
     const petrolBar = document.querySelector(".comparison-petrol");
     const electricBar = document.querySelector(".comparison-electric");
     const fields = [...calculator.querySelectorAll("input[name]")];
-    const formatRupees = new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    });
 
     const updateCalculator = () => {
       const values = Object.fromEntries(fields.map((field) => [field.name, field.value]));
@@ -496,9 +491,9 @@
       }
 
       validationMessage.textContent = "";
-      petrolOutput.textContent = formatRupees.format(result.petrolCost);
+      petrolOutput.textContent = result.petrolCost;
       electricOutput.textContent =
-        result.electricCost === null ? "Add your assumption" : formatRupees.format(result.electricCost);
+        result.electricCost === null ? "Add your assumption" : result.electricCost;
 
       const highestCost = Math.max(result.petrolCost, result.electricCost || 0, 1);
       petrolBar.style.width = `${(result.petrolCost / highestCost) * 100}%`;

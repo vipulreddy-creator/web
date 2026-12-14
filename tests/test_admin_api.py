@@ -500,5 +500,66 @@ class AdminApiTests(unittest.TestCase):
         self.assertTrue(meta["status"].startswith("401"))
 
 
+    def test_intake_and_private_founder_portal(self):
+        base = {
+            "kind": "product_booking", "product": "battery", "full_name": "Example Customer",
+            "email": "customer@example.test", "mobile": "", "city": "Example City",
+            "role_interest": "", "message": "Battery interest", "consent": True,
+            "submission_key": str(uuid.uuid4()), "website": "",
+        }
+        meta, saved = self.request("/api/intake", method="POST", payload=base)
+        self.assertTrue(meta["status"].startswith("201"))
+        meta, repeated = self.request("/api/intake", method="POST", payload=base)
+        self.assertTrue(meta["status"].startswith("200"))
+        self.assertEqual(saved["reference"], repeated["reference"])
+        meta, _ = self.request("/api/admin/intake", query="kind=product_booking")
+        self.assertTrue(meta["status"].startswith("401"))
+        cookie, csrf = self.login()
+        meta, found = self.request("/api/admin/intake", cookie=cookie, query="kind=product_booking")
+        self.assertTrue(meta["status"].startswith("200"))
+        self.assertEqual(len(found["items"]), 1)
+        meta, _ = self.request("/api/admin/intake/update", method="POST", cookie=cookie,
+                               payload={"kind":"product_booking", "reference":saved["reference"], "status":"contacted"})
+        self.assertTrue(meta["status"].startswith("403"))
+        meta, _ = self.request("/api/admin/intake/update", method="POST", cookie=cookie, csrf=csrf,
+                               payload={"kind":"product_booking", "reference":saved["reference"], "status":"contacted"})
+        self.assertTrue(meta["status"].startswith("200"))
+        subscription = {**base, "kind": "subscription", "product": "", "full_name": "",
+                        "email": "reader@example.test", "message": "",
+                        "submission_key": str(uuid.uuid4())}
+        meta, receipt = self.request("/api/intake", method="POST", payload=subscription)
+        self.assertTrue(meta["status"].startswith("201"))
+        meta, _ = self.request("/api/intake/unsubscribe", method="POST", payload={
+            "email": subscription["email"], "reference": receipt["reference"]
+        })
+        self.assertTrue(meta["status"].startswith("200"))
+        meta, subscribers = self.request("/api/admin/intake", cookie=cookie, query="kind=subscription")
+        self.assertEqual(subscribers["items"][0]["status"], "closed")
+        career = {**base, "kind": "career", "product": "", "role_interest": "Design",
+                  "submission_key": str(uuid.uuid4())}
+        meta, _ = self.request("/api/intake", method="POST", payload=career)
+        self.assertTrue(meta["status"].startswith("201"))
+
+        old_user, old_hash = server.FOUNDER_USERNAME, server.FOUNDER_PASSWORD_HASH
+        try:
+            server.FOUNDER_USERNAME = "founder"
+            server.FOUNDER_PASSWORD_HASH = hash_admin_password("Fictional-Founder-Password-2026")
+            meta, _ = self.request("/api/founder/records", query="kind=product_booking")
+            self.assertTrue(meta["status"].startswith("401"))
+            meta, login = self.request("/api/founder/login", method="POST", payload={
+                "username": "founder", "password": "Fictional-Founder-Password-2026"
+            })
+            self.assertTrue(meta["status"].startswith("200"))
+            founder_cookie = meta["headers"]["Set-Cookie"].split(";", 1)[0]
+            meta, records = self.request("/api/founder/records", cookie=founder_cookie,
+                                         query="kind=product_booking")
+            self.assertEqual(records["items"][0]["reference"], saved["reference"])
+            meta, _ = self.request("/api/admin/intake", cookie=founder_cookie,
+                                   query="kind=product_booking")
+            self.assertTrue(meta["status"].startswith("401"))
+        finally:
+            server.FOUNDER_USERNAME, server.FOUNDER_PASSWORD_HASH = old_user, old_hash
+
+
 if __name__ == "__main__":
     unittest.main()

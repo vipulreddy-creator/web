@@ -46,7 +46,7 @@ def copy_database(source_path, destination_path):
     parent = destination_input.parent.resolve()
     if not parent.is_dir():
         raise FileNotFoundError("Destination directory must already exist.")
-    if stat.S_IMODE(parent.stat().st_mode) & 0o077:
+    if os.name != "nt" and stat.S_IMODE(parent.stat().st_mode) & 0o077:
         raise PermissionError("Destination directory must be private (mode 0700).")
     destination = parent / destination_input.name
     if destination == source.resolve():

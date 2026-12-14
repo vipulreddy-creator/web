@@ -34,6 +34,9 @@
     shock: "Shock absorber enquiries",
     partnerships: "Partnerships",
     general: "General enquiries",
+    subscriptions: "Subscriptions",
+    bookings: "Product booking interest",
+    careers: "Career interest",
     emails: "Email notifications",
     export: "Export",
     account: "Account",
@@ -224,6 +227,7 @@
     document.querySelector("#breadcrumb").textContent = viewTitles[view].toUpperCase();
     document.querySelector("#overview-view").hidden = view !== "overview";
     document.querySelector("#records-view").hidden = !["waitlist", "vehicle", "shock", "partnerships", "general"].includes(view);
+    document.querySelector("#intake-view").hidden = !["subscriptions", "bookings", "careers"].includes(view);
     document.querySelector("#email-view").hidden = view !== "emails";
     document.querySelector("#export-view").hidden = view !== "export";
     document.querySelector("#account-view").hidden = view !== "account";
@@ -232,6 +236,7 @@
     if (view === "overview") loadOverview();
     if (["waitlist", "vehicle", "shock", "partnerships", "general"].includes(view)) configureAndLoadRecords();
     if (view === "emails") loadEmailEvents();
+    if (["subscriptions", "bookings", "careers"].includes(view)) loadIntake(view);
     if (view === "export") setMessage(document.querySelector("#export-message"), "");
   }
 
@@ -240,6 +245,50 @@
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
     return element;
+  }
+
+  async function loadIntake(view) {
+    const types = {subscriptions: "subscription", bookings: "product_booking", careers: "career"};
+    document.querySelector("#intake-title").textContent = viewTitles[view];
+    const message = document.querySelector("#intake-message");
+    const body = document.querySelector("#intake-body");
+    body.replaceChildren();
+    setMessage(message, "Loading…");
+    try {
+      const payload = await request("/api/admin/intake?kind=" + types[view]);
+      if (state.view !== view) return;
+      for (const row of payload.items) {
+        const tr = document.createElement("tr");
+        for (const value of [row.created_at,row.reference,row.full_name,row.email,row.mobile,
+          row.city,row.product || row.role_interest,row.message]) {
+          tr.append(createElement("td", "", value || "—"));
+        }
+        const statusCell = document.createElement("td");
+        const select = document.createElement("select");
+        for (const status of ["new", "contacted", "closed"]) select.add(new Option(labelFor(status), status));
+        select.value = row.status;
+        select.setAttribute("aria-label", "Status for " + row.reference);
+        statusCell.append(select);
+        tr.append(statusCell);
+        const saveCell = document.createElement("td");
+        const save = createElement("button", "button button-outline", "Save");
+        save.type = "button";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          try {
+            await request("/api/admin/intake/update", {method:"POST", body:JSON.stringify({
+              kind:types[view], reference:row.reference, status:select.value,
+            })});
+            setMessage(message, "Updated " + row.reference + ".");
+          } catch (error) {setMessage(message, error.message, true);}
+          finally {save.disabled = false;}
+        });
+        saveCell.append(save);
+        tr.append(saveCell);
+        body.append(tr);
+      }
+      setMessage(message, payload.items.length + " records");
+    } catch (error) { setMessage(message, error.message, true); }
   }
 
   function renderStats(overview) {

@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -47,8 +48,9 @@ class DatabaseMaintenanceTests(unittest.TestCase):
                 self.assertEqual(verify_database(backup), "ok")
                 copy_database(backup, restored)
                 self.assertEqual(verify_database(restored), "ok")
-                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
-                self.assertEqual(restored.stat().st_mode & 0o777, 0o600)
+                private_file_mode = 0o600 if os.name != "nt" else 0o666
+                self.assertEqual(backup.stat().st_mode & 0o777, private_file_mode)
+                self.assertEqual(restored.stat().st_mode & 0o777, private_file_mode)
 
                 with closing(sqlite3.connect(restored)) as connection:
                     restored_name = connection.execute(
