@@ -144,3 +144,7 @@ dialog.menu a:focus-visible,dialog.menu button:focus-visible{outline:2px solid #
 dialog.menu .menu-close:focus-visible{outline:0!important}
 dialog.menu .menu-close:focus-visible .menu-close-ring{box-shadow:0 0 0 3px #0B1118,0 0 0 5px #9DF5CA}
 .menu-top .brand{font-size:1.9rem}
+.menu-top .brand-logo{height:42px}
+@media(max-width:959px){.menu-top .brand-logo{height:34px}}
+@media(max-width:420px){.menu-top .brand-logo{height:30px}}
+@media(max-width:360px){.menu-top .brand-logo{height:26px}.menu-actions{gap:.5rem}.menu .menu-book{padding:0 .75rem;font-size:.82rem}}
