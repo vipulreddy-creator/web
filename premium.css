@@ -115,3 +115,326 @@ p { text-wrap: pretty; }
   .product-cards article, .technology-grid article { transition: none; }
   .product-cards article:hover, .technology-grid article:hover { transform: none; }
 }
+
+/* Premium experience: shared finishing pass */
+:root {
+  --premium-line: rgba(18, 60, 56, .18);
+  --premium-white: #fffefa;
+}
+
+html {
+  scroll-padding-top: 100px;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.section,
+.page-opener,
+.spec-band,
+.city-story,
+.vehicle-film,
+.reserve-finale,
+.tech-scenes {
+  padding-inline: max(6vw, calc((100vw - 1440px) / 2));
+}
+
+.section > .eyebrow,
+.vehicle-film > .eyebrow {
+  color: #b45d33;
+}
+
+.section h2,
+.city-story h2,
+.vehicle-film h2 {
+  letter-spacing: -.055em;
+}
+
+.nav {
+  max-width: 1600px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nav .book {
+  white-space: nowrap;
+}
+
+.hero-copy h1 {
+  max-width: 14ch;
+  letter-spacing: -.075em;
+}
+
+.hero-deck {
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  line-height: 1.55;
+}
+
+.hero-actions a {
+  min-height: 52px;
+}
+
+.spec-band dl {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.page-opener {
+  overflow: hidden;
+}
+
+.page-opener > div {
+  position: relative;
+  z-index: 1;
+}
+
+.page-opener img {
+  border: 1px solid rgba(255, 255, 255, .16);
+  background:
+    radial-gradient(circle at 50% 50%, #293d36, #101614 70%);
+}
+
+.product-cards article,
+.technology-grid article {
+  position: relative;
+  overflow: hidden;
+}
+
+.product-cards article::before,
+.technology-grid article::before {
+  content: "";
+  display: block;
+  width: 34px;
+  height: 3px;
+  margin-bottom: 1.5rem;
+  background: var(--premium-accent);
+}
+
+.product-cards article p:not(.eyebrow),
+.technology-grid article p:not(.eyebrow) {
+  color: #405b50;
+}
+
+.tech-scenes article {
+  border-top: 1px solid var(--premium-line);
+  padding-block: clamp(2rem, 5vw, 5rem);
+}
+
+.tech-scenes article img {
+  border: 1px solid #d7e0d8;
+}
+
+.interest-section {
+  background: #e9eee7;
+}
+
+.interest-section .intake-form {
+  padding: clamp(1.25rem, 3.5vw, 3rem);
+  background: var(--premium-white);
+  border: 1px solid #d1dbd1;
+  box-shadow: 0 24px 70px rgba(9, 37, 25, .08);
+}
+
+.intake-form input:not([type=checkbox]),
+.intake-form select,
+.intake-form textarea {
+  min-height: 48px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.intake-form input:focus-visible,
+.intake-form select:focus-visible,
+.intake-form textarea:focus-visible {
+  border-color: #145c40;
+  box-shadow: 0 0 0 3px rgba(20, 92, 64, .14);
+}
+
+.intake-form button[type=submit] {
+  justify-self: start;
+}
+
+.vehicle-film video {
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+
+/* New 360-degree showroom */
+.spin-section {
+  background: #0b1b17;
+  color: #f5f4ee;
+}
+
+.spin-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.spin-heading h2 {
+  max-width: 12ch;
+  margin-bottom: 0;
+}
+
+.spin-heading > p {
+  max-width: 34ch;
+  color: #c8d9cf;
+}
+
+.spin-stage {
+  position: relative;
+  height: clamp(320px, 57vw, 760px);
+  overflow: hidden;
+  border: 1px solid #d6dfd6;
+  background: #fff;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.spin-stage:active {
+  cursor: grabbing;
+}
+
+.spin-stage:focus-visible {
+  outline: 3px solid var(--premium-accent);
+  outline-offset: 5px;
+}
+
+.spin-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.spin-badge {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: .65rem .85rem;
+  background: rgba(11, 27, 23, .9);
+  color: white;
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.spin-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .8rem;
+  margin-top: 1.25rem;
+}
+
+.spin-controls button {
+  min-height: 44px;
+  padding: .65rem 1rem;
+  border: 1px solid #a5b8aa;
+  color: white;
+}
+
+.spin-controls button:hover,
+.spin-controls button:focus-visible {
+  background: #f5f4ee;
+  color: #0b1b17;
+}
+
+.spin-count {
+  min-width: 5.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.spin-range {
+  display: block;
+  width: min(100%, 720px);
+  margin: 1.5rem auto 0;
+  accent-color: var(--premium-accent);
+}
+
+.spin-hint {
+  margin: 1rem 0 0;
+  color: #c8d9cf;
+  text-align: center;
+  font-size: .9rem;
+}
+
+@media (max-width: 1180px) {
+  .desktop-links {
+    display: none;
+  }
+
+  .nav .book {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .section,
+  .page-opener,
+  .spec-band,
+  .city-story,
+  .vehicle-film,
+  .reserve-finale,
+  .tech-scenes {
+    padding-inline: 5vw;
+  }
+
+  .hero .hero-poster {
+    object-fit: contain;
+    background: #0b1b17;
+  }
+
+  .spin-heading {
+    display: block;
+  }
+
+  .spin-heading > p {
+    margin-top: 1rem;
+  }
+
+  .spin-stage {
+    height: min(72vw, 490px);
+    min-height: 280px;
+  }
+
+  .spin-controls {
+    gap: .4rem;
+  }
+
+  .spin-controls button {
+    padding-inline: .7rem;
+  }
+
+  .intake-form button[type=submit] {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-opener > div,
+  .hero-copy h1 span,
+  .hero-deck,
+  .hero-actions,
+  .entered {
+    animation: none !important;
+  }
+
+  .ticker:not(.paused) .ticker-window span {
+    animation: none !important;
+    transform: none !important;
+    white-space: normal;
+  }
+
+  .product-cards article,
+  .technology-grid article,
+  .intake-form input,
+  .intake-form select,
+  .intake-form textarea {
+    transition: none;
+  }
+}
