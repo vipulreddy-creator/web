@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import csv
 import io
+import ipaddress
 import json
 import logging
 import mimetypes
@@ -105,6 +106,10 @@ FOUNDER_PASSWORD_HASH = os.environ.get("FOUNDER_PASSWORD_HASH", "")
 if not DB_PATH.is_absolute():
     DB_PATH = ROOT / DB_PATH
 RATE_LIMIT_SECRET = os.environ.get("RATE_LIMIT_SECRET", "")
+# Number of trusted reverse proxies in front of the app (Render: 1). 0 keys rate limits on
+# the direct peer address, which behind a proxy is the proxy itself.
+_TRUSTED_PROXY_SETTING = os.environ.get("TRUSTED_PROXY_COUNT", "0").strip() or "0"
+TRUSTED_PROXY_COUNT = int(_TRUSTED_PROXY_SETTING) if _TRUSTED_PROXY_SETTING.isdigit() else -1
 if not RATE_LIMIT_SECRET:
     RATE_LIMIT_SECRET = LOCAL_RATE_LIMIT_SECRET.hex()
 EMAIL_ENABLED = os.environ.get(
@@ -121,6 +126,8 @@ EMAIL_PREVIEW_DIR = ROOT / "data" / "email-preview"
 
 
 def validate_startup_configuration():
+    if not 0 <= TRUSTED_PROXY_COUNT <= 5:
+        raise RuntimeError("TRUSTED_PROXY_COUNT must be a whole number from 0 to 5.")
     if APP_ENV != "production":
         return
     if not DATABASE_URL:
@@ -144,6 +151,10 @@ def validate_startup_configuration():
         or not is_valid_password_hash(FOUNDER_PASSWORD_HASH)
     ):
         raise RuntimeError("Founder access needs a distinct username and valid password hash.")
+    if TRUSTED_PROXY_COUNT == 0:
+        logging.warning(
+            "TRUSTED_PROXY_COUNT is 0: behind a reverse proxy all visitors share one rate-limit bucket."
+        )
 
 
 validate_startup_configuration()
@@ -391,13 +402,15 @@ def security_headers():
         ("X-Content-Type-Options", "nosniff"),
         ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
-        ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+        ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"),
+        ("Cross-Origin-Opener-Policy", "same-origin"),
+        ("X-Permitted-Cross-Domain-Policies", "none"),
         (
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
-            "script-src 'self' https://cdn.jsdelivr.net; "
+            "script-src 'self'; "
             "connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'self'; form-action 'self'",
         ),
@@ -412,8 +425,10 @@ def respond(start_response, status, body=b"", content_type="application/json; ch
     headers = security_headers() + [
         ("Content-Type", content_type),
         ("Cache-Control", "no-store"),
-        ("X-Content-Type-Options", "nosniff"),
     ]
+    if content_type.startswith(("application/json", "text/html")):
+        # Pages and API data are never embedded by other sites; public media stays embeddable.
+        headers.append(("Cross-Origin-Resource-Policy", "same-origin"))
     headers.extend(extra)
     start_response(status_line, headers)
     return [body if isinstance(body, bytes) else body.encode("utf-8")]
@@ -465,8 +480,29 @@ def same_origin(environ):
     )
 
 
-def address_digest(environ):
-    address = environ.get("REMOTE_ADDR", "unknown")
+def client_address(environ):
+    """Visitor address for rate limiting.
+
+    With TRUSTED_PROXY_COUNT = n, use the n-th address from the right of X-Forwarded-For:
+    the one appended by the outermost trusted proxy. Entries to its left are client-supplied
+    and never trusted. Falls back to the direct peer address.
+    """
+    remote = environ.get("REMOTE_ADDR", "unknown")
+    if TRUSTED_PROXY_COUNT <= 0:
+        return remote
+    forwarded = [
+        part.strip() for part in environ.get("HTTP_X_FORWARDED_FOR", "").split(",") if part.strip()
+    ]
+    if len(forwarded) < TRUSTED_PROXY_COUNT:
+        return remote
+    try:
+        return str(ipaddress.ip_address(forwarded[-TRUSTED_PROXY_COUNT]))
+    except ValueError:
+        return remote
+
+
+def address_digest(environ, subject=None):
+    address = subject if subject is not None else client_address(environ)
     return hmac.new(
         RATE_LIMIT_SECRET.encode("utf-8"),
         address.encode("utf-8", "replace"),
@@ -474,10 +510,10 @@ def address_digest(environ):
     ).hexdigest()
 
 
-def take_rate_limit(connection, environ, action, limit=RATE_LIMIT):
+def take_rate_limit(connection, environ, action, limit=RATE_LIMIT, subject=None):
     now = int(time.time())
     bucket = now // RATE_WINDOW_SECONDS * RATE_WINDOW_SECONDS
-    digest = address_digest(environ)
+    digest = address_digest(environ, subject)
     connection.execute("BEGIN IMMEDIATE")
     if DATABASE_URL:
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (action + ":" + digest,))
@@ -663,13 +699,12 @@ def admin_login_rate_limited(environ, username):
             username.strip().casefold().encode("utf-8", "replace"),
             hashlib.sha256,
         ).hexdigest()
-        scoped_environ = dict(environ)
-        scoped_environ["REMOTE_ADDR"] = username_digest
         return not take_rate_limit(
             connection,
-            scoped_environ,
+            environ,
             "admin_login_account",
             ADMIN_ACCOUNT_LOGIN_LIMIT,
+            subject=username_digest,
         )
     finally:
         connection.close()
@@ -1271,17 +1306,21 @@ def handle_subscription_cancel(environ, start_response):
     email, reference = payload.get("email"), payload.get("reference")
     if not valid_email(email) or not isinstance(reference, str) or not re.fullmatch(r"WREN-[A-F0-9]{16}", reference):
         return json_error(start_response, 422, "Enter the email and reference from your subscription receipt.")
-    connection = connect_database()
     try:
-        if not take_rate_limit(connection, environ, "subscription_cancel", limit=5):
-            return json_error(start_response, 429, "Too many attempts. Try again later.")
-        connection.execute(
-            "UPDATE intake SET status = 'closed' WHERE kind = 'subscription' AND reference = ? AND email_normalized = ?",
-            (reference, normalize_email(email)),
-        )
-        return json_response(start_response, 200, {"ok": True, "message": "Your request was processed."})
-    finally:
-        connection.close()
+        connection = connect_database()
+        try:
+            if not take_rate_limit(connection, environ, "subscription_cancel", limit=5):
+                return json_error(start_response, 429, "Too many attempts. Try again later.")
+            connection.execute(
+                "UPDATE intake SET status = 'closed' WHERE kind = 'subscription' AND reference = ? AND email_normalized = ?",
+                (reference, normalize_email(email)),
+            )
+            return json_response(start_response, 200, {"ok": True, "message": "Your request was processed."})
+        finally:
+            connection.close()
+    except (DB_ERROR, OSError) as error:
+        logging.error("Subscription cancel failed (%s).", type(error).__name__)
+        return json_error(start_response, 503, "Could not process this request. Please try again.")
 
 
 def founder_cookie(value, clear=False):
@@ -1310,7 +1349,7 @@ def founder_session(environ):
         ).fetchone()
         expected = admin_secret_digest("founder-credential", FOUNDER_USERNAME + "\0" + FOUNDER_PASSWORD_HASH)
         return bool(row and row["expires_at"] > int(time.time())
-                    and hmac.compare_digest(row["username"], FOUNDER_USERNAME)
+                    and hmac.compare_digest(row["username"].encode("utf-8"), FOUNDER_USERNAME.encode("utf-8"))
                     and hmac.compare_digest(row["credential_fingerprint"], expected))
     finally:
         connection.close()
@@ -1326,29 +1365,39 @@ def handle_founder_api(environ, start_response, path, method):
         payload, error = request_json(environ)
         if error:
             return json_error(start_response, 400, error)
-        connection = connect_database()
         try:
-            if not take_rate_limit(connection, environ, "founder_login", limit=5):
-                return json_error(start_response, 429, "Too many attempts. Try again later.")
-        finally:
-            connection.close()
+            connection = connect_database()
+            try:
+                if not take_rate_limit(connection, environ, "founder_login", limit=5):
+                    return json_error(start_response, 429, "Too many attempts. Try again later.")
+            finally:
+                connection.close()
+        except (DB_ERROR, OSError) as error:
+            logging.error("Founder login rate-limit operation failed (%s).", type(error).__name__)
+            return json_error(start_response, 503, "Founder access is temporarily unavailable.")
         username, password = payload.get("username"), payload.get("password")
         if (not isinstance(username, str) or not isinstance(password, str)
-                or not hmac.compare_digest(username, FOUNDER_USERNAME)
+                or len(username) > 120 or len(password) > 1024
+                or not hmac.compare_digest(username.encode("utf-8", "replace"),
+                                           FOUNDER_USERNAME.encode("utf-8"))
                 or not verify_admin_password(password, FOUNDER_PASSWORD_HASH)):
             return json_error(start_response, 401, "Invalid credentials.")
         token = secrets.token_urlsafe(32)
-        connection = connect_database()
         try:
-            connection.execute("DELETE FROM founder_sessions WHERE expires_at <= ?", (int(time.time()),))
-            connection.execute(
-                "INSERT INTO founder_sessions VALUES (?, ?, ?, ?)",
-                (admin_secret_digest("founder-session", token),
-                 admin_secret_digest("founder-credential", FOUNDER_USERNAME + "\0" + FOUNDER_PASSWORD_HASH),
-                 FOUNDER_USERNAME, int(time.time()) + ADMIN_SESSION_SECONDS),
-            )
-        finally:
-            connection.close()
+            connection = connect_database()
+            try:
+                connection.execute("DELETE FROM founder_sessions WHERE expires_at <= ?", (int(time.time()),))
+                connection.execute(
+                    "INSERT INTO founder_sessions VALUES (?, ?, ?, ?)",
+                    (admin_secret_digest("founder-session", token),
+                     admin_secret_digest("founder-credential", FOUNDER_USERNAME + "\0" + FOUNDER_PASSWORD_HASH),
+                     FOUNDER_USERNAME, int(time.time()) + ADMIN_SESSION_SECONDS),
+                )
+            finally:
+                connection.close()
+        except (DB_ERROR, OSError) as error:
+            logging.error("Founder session creation failed (%s).", type(error).__name__)
+            return json_error(start_response, 503, "Founder access is temporarily unavailable.")
         return json_response(start_response, 200, {"ok": True, "username": username},
                              extra=(("Set-Cookie", founder_cookie(token)), ("Cache-Control", "no-store")))
     try:
@@ -1361,7 +1410,12 @@ def handle_founder_api(environ, start_response, path, method):
         return json_response(start_response, 200, {"ok": True, "username": FOUNDER_USERNAME})
     if path == "/api/founder/records" and method == "GET":
         kind = parse_qs(environ.get("QUERY_STRING", "")).get("kind", [""])[0]
-        connection = connect_database()
+        if kind not in {"subscription", "product_booking", "career", "vehicle"}:
+            return json_error(start_response, 422, "Choose a request type.")
+        try:
+            connection = connect_database()
+        except (DB_ERROR, OSError):
+            return json_error(start_response, 503, "Could not load requests.")
         try:
             if kind in {"subscription", "product_booking", "career"}:
                 rows = connection.execute(
@@ -1379,21 +1433,31 @@ def handle_founder_api(environ, start_response, path, method):
                 return json_error(start_response, 422, "Choose a request type.")
             return json_response(start_response, 200, {"ok": True, "items": [dict(row) for row in rows]},
                                  extra=(("Cache-Control", "no-store"),))
+        except DB_ERROR as error:
+            logging.error("Founder records query failed (%s).", type(error).__name__)
+            return json_error(start_response, 503, "Could not load requests.")
         finally:
             connection.close()
     if path == "/api/founder/logout" and method == "POST":
         if not same_origin(environ):
             return json_error(start_response, 403, "This request could not be verified.")
-        cookie = SimpleCookie()
-        cookie.load(environ.get("HTTP_COOKIE", ""))
-        token = cookie.get("wren_founder_session")
-        if token:
-            connection = connect_database()
+        try:
+            cookie = SimpleCookie()
+            cookie.load(environ.get("HTTP_COOKIE", ""))
+            token = cookie.get("wren_founder_session")
+        except (CookieError, TypeError, ValueError):
+            token = None
+        if token and token.value and len(token.value) <= 128:
             try:
-                connection.execute("DELETE FROM founder_sessions WHERE token_hash = ?",
-                                   (admin_secret_digest("founder-session", token.value),))
-            finally:
-                connection.close()
+                connection = connect_database()
+                try:
+                    connection.execute("DELETE FROM founder_sessions WHERE token_hash = ?",
+                                       (admin_secret_digest("founder-session", token.value),))
+                finally:
+                    connection.close()
+            except (DB_ERROR, OSError) as error:
+                logging.error("Founder logout failed (%s).", type(error).__name__)
+                return json_error(start_response, 503, "Could not complete logout.")
         return json_response(start_response, 200, {"ok": True},
                              extra=(("Set-Cookie", founder_cookie("", clear=True)),))
     return json_error(start_response, 404, "Not found.")
@@ -2216,7 +2280,10 @@ def static_response(environ, start_response, path):
         "application/javascript", "application/json", "image/svg+xml"
     }:
         content_type += "; charset=utf-8"
-    return respond(start_response, 200, body, content_type)
+    extra = ()
+    if relative.name in {"admin.html", "admin.js", "admin.css"}:
+        extra = (("X-Robots-Tag", "noindex, nofollow"),)
+    return respond(start_response, 200, body, content_type, extra=extra)
 
 
 def application(environ, start_response):

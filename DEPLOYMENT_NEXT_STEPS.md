@@ -43,6 +43,11 @@ money or guaranteed delivery slots are implemented. Team profiles have
    hashes with `python3 admin_password.py`, and random secrets of at least 32
    characters. Do not put credentials in Git. Configure HTTPS and a trusted
    reverse proxy so the WSGI scheme reflects TLS requests.
+   On Render, also set `FORWARDED_ALLOW_IPS=*` (so gunicorn trusts Render's
+   proxy for HTTPS; without it admin login is refused as "not HTTPS") and
+   `TRUSTED_PROXY_COUNT=1` (so rate limits apply per visitor instead of to
+   everyone behind Render's proxy at once). Only use these behind a proxy
+   that clients cannot bypass, as on Render.
 6. Keep `EMAIL_ENABLED=false` until a verified sender and supported delivery
    provider are configured. New intake requests are stored without automatic
    email notifications; people see a receipt reference on the page.

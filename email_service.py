@@ -314,6 +314,8 @@ def deliver(message, event_id, provider, settings):
     password = settings.get("smtp_password", "")
     use_ssl = settings.get("smtp_ssl", False)
     use_starttls = settings.get("smtp_starttls", True)
+    if username and not (use_ssl or use_starttls):
+        raise ValueError("SMTP credentials require SMTP_SSL or SMTP_STARTTLS; refusing to send them unencrypted.")
     if use_ssl:
         with smtplib.SMTP_SSL(
             host, port, timeout=timeout, context=ssl.create_default_context()
