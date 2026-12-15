@@ -25,7 +25,7 @@
   };
   const hotspots = [...gallery.querySelectorAll('[data-hotspot]')];
   const link = document.getElementById('feature-link');
-  const LINKS = {suspension: {href: 'technology.html#shock', text: 'Explore regenerative suspension'}};
+  const LINKS = {suspension: {href: 'products.html#shock', text: 'Explore regenerative suspension'}};
   let active = null;
 
   function placeHotspots() {

@@ -35,6 +35,7 @@ if (menuPreview) {
     'index.html':'001',
     'vehicle.html':'001',
     'technology.html':'006',
+    'products.html':'006',
     'about.html':'003',
     'faq.html':'002',
     'contact.html':'004',
@@ -57,7 +58,7 @@ if (menuPreview) {
   });
 }
 // Preserve links shared before the sections became individual pages.
-const legacyPages = {explore:'vehicle',engineering:'technology',story:'about',faq:'faq',contact:'contact',prebook:'prebook',shock:'technology',careers:'about',feedback:'about',ownership:'vehicle'};
+const legacyPages = {explore:'vehicle',engineering:'products',story:'about',faq:'faq',contact:'contact',prebook:'prebook',shock:'products',careers:'about',feedback:'about',ownership:'vehicle'};
 if (document.body.dataset.page === 'index') {
   const fragment = location.hash.slice(1);
   if (Object.hasOwn(legacyPages,fragment)) location.replace(legacyPages[fragment]+'.html'+location.hash);
