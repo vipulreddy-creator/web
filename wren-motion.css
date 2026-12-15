@@ -30,6 +30,17 @@ body:after{content:"";position:fixed;inset:-50%;z-index:-1;pointer-events:none;o
 footer{background:linear-gradient(180deg,#08101600,#081016e6 35%)!important}
 .chapters[data-chapter]{background:linear-gradient(140deg,#111b2499 0,#0f19215c 100%)!important}
 
+/* ---------- Vehicle scroll film ---------- */
+.vehicle-film.scroll-film{min-height:220svh;padding:0!important;position:relative;background:linear-gradient(135deg,#102c25b8,#081016cc)!important}
+.scroll-film-sticky{position:sticky;top:0;min-height:100svh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-content:center;gap:clamp(.8rem,2vh,1.25rem);padding:clamp(6.5rem,10vh,8rem) max(6vw,calc((100vw - 1360px)/2));overflow:hidden}
+.scroll-film-copy{max-width:1360px;margin-inline:auto;width:100%}.scroll-film-copy h2{margin-bottom:.4rem}.scroll-film-instruction{margin:0;color:#B6C4CE;font-size:.86rem}.scroll-film-instruction:before{content:"↓";display:inline-block;margin-right:.5rem;color:#9DF5CA;font-size:1rem}
+.scroll-film-stage{position:relative;isolation:isolate;width:min(100%,72rem);max-height:55svh;aspect-ratio:1344/768;margin:auto;background:#071014;box-shadow:0 1.5rem 4rem #00000055;overflow:hidden}
+.scroll-film-stage [data-scroll-film]{display:block;width:100%;height:100%;max-height:none!important;object-fit:contain!important;pointer-events:none;background:#071014}
+.scroll-film-meter{position:absolute;z-index:2;bottom:0;left:0;right:0;height:2px;background:#edf3f52e}.scroll-film-meter i{display:block;width:100%;height:100%;transform:scaleX(var(--scroll-film-progress,0));transform-origin:left center;background:#9DF5CA;box-shadow:0 0 10px #9df5ca80}
+.scroll-film-caption{width:min(100%,72rem);margin:0 auto;color:#B6C4CE}
+@media(max-width:760px){.vehicle-film.scroll-film{min-height:180svh}.scroll-film-sticky{gap:.8rem;padding:5.6rem 6vw 2rem}.scroll-film-stage{width:100%;max-height:none}.scroll-film-copy h2{font-size:clamp(2rem,10vw,3rem)}.scroll-film-caption{font-size:.9rem}}
+@media(prefers-reduced-motion:reduce){.vehicle-film.scroll-film{min-height:0;padding:4rem 6vw!important}.scroll-film-sticky{position:relative;min-height:0;padding:0}.scroll-film-meter{display:none}.scroll-film-stage{max-height:none}}
+
 /* ---------- Scroll progress ---------- */
 .scroll-progress{position:fixed;z-index:60;top:0;left:0;right:0;height:3px;pointer-events:none;background:transparent}
 .scroll-progress i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--progress,0));

@@ -199,7 +199,7 @@
       '.reel-head>*', '.reserve-finale>p', '.reserve-finale>.button', '.sequence-heading>*'
     ].join(',')).filter(el => !el.classList.contains('split'));
     fade.forEach((el, n) => { el.dataset.reveal = ''; el.style.setProperty('--rd', ((n % 4) * .08) + 's'); });
-    qa('.tech-scenes article img, .vehicle-film video, .damper-film video, .system-visual, .sequence figure, .gallery, .assembly-stage').forEach(el => {
+    qa('.tech-scenes article img, .vehicle-film [data-scroll-film], .damper-film video, .system-visual, .sequence figure, .gallery, .assembly-stage').forEach(el => {
       el.dataset.reveal = 'clip';
     });
     const targets = [...heads, ...qa('[data-reveal]'), ...qa('.spec-band')];
@@ -346,6 +346,88 @@
     });
   }
 
+  /* ---------- Vehicle film: scroll position selects the displayed source frame ---------- */
+  function scrollFilm() {
+    const section = q('.scroll-film');
+    const frame = q('[data-scroll-film]', section);
+    if (!section || !frame) return;
+    const meter = q('.scroll-film-meter', section);
+    const count = Number.parseInt(frame.dataset.frameCount, 10);
+    const prefix = frame.dataset.framePrefix;
+    if (!Number.isSafeInteger(count) || count < 2 || !prefix) return;
+
+    const urls = Array.from({length: count}, (_, index) => `${prefix}${String(index + 1).padStart(3, '0')}.jpg`);
+    const loaded = new Array(count).fill(false);
+    let displayed = 0;
+    let wanted = 0;
+    let activated = false;
+    let nextToLoad = 1;
+    let activeLoads = 0;
+
+    const render = () => {
+      let candidate = wanted;
+      if (!loaded[candidate]) {
+        for (let distance = 1; distance < count; distance += 1) {
+          const before = candidate - distance;
+          const after = candidate + distance;
+          if (before >= 0 && loaded[before]) { candidate = before; break; }
+          if (after < count && loaded[after]) { candidate = after; break; }
+        }
+      }
+      if (loaded[candidate] && candidate !== displayed) {
+        frame.src = urls[candidate];
+        displayed = candidate;
+      }
+    };
+
+    const loadNext = () => {
+      while (activeLoads < 6 && nextToLoad < count) {
+        const index = nextToLoad++;
+        const image = new Image();
+        image.decoding = 'async';
+        activeLoads += 1;
+        image.addEventListener('load', () => {
+          activeLoads -= 1;
+          loaded[index] = true;
+          render();
+          loadNext();
+        }, {once: true});
+        image.addEventListener('error', () => {
+          activeLoads -= 1;
+          loadNext();
+        }, {once: true});
+        image.src = urls[index];
+      }
+    };
+
+    const preload = () => {
+      if (activated) return;
+      activated = true;
+      loadNext();
+    };
+    loaded[0] = true;
+
+    const update = () => {
+      const progress = reduce ? 0 : progressOf(section);
+      section.style.setProperty('--scroll-film-progress', progress.toFixed(4));
+      if (meter) meter.style.setProperty('--scroll-film-progress', progress.toFixed(4));
+      wanted = Math.round(progress * (count - 1));
+      render();
+    };
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        preload();
+        observer.disconnect();
+      }, {rootMargin: '1200px 0px'}).observe(section);
+    } else {
+      preload();
+    }
+    scrollHooks.push(update);
+    update();
+  }
+
   /* Studio frames in page openers sit in a showroom spotlight. */
   function openerStage() {
     qa('.page-opener img[src*="wren-turntable"]').forEach(img => {
@@ -365,5 +447,6 @@
   cityFilm();
   openerFilms();
   inlineFilms();
+  scrollFilm();
   onScroll();
 })();
