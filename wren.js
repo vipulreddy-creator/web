@@ -277,6 +277,13 @@ const views = {
   '360': [turntableFrames,'The supplied views.','Explore the nine supplied studio views, progressing from front three-quarter toward the left profile.'],
   dimensions: [[turntableFrames.at(-1)],'Sized for city travel.','Approximate prototype dimensions.']
 };
+// Each concept finish has its own studio photograph; the turntable views exist in teal only.
+const finishSets = {
+  teal: [['assets/wren-finish-teal.webp','Wren concept in the Teal finish, front three-quarter studio view']],
+  silver: [['assets/wren-finish-silver.webp','Wren concept in the Silver finish, front three-quarter studio view']],
+  sunset: [['assets/wren-finish-sunset.webp','Wren concept in the Sunset orange finish, front three-quarter studio view']]
+};
+const finishNames = {teal:'Teal',silver:'Silver',sunset:'Sunset'};
 let items = exterior, index = 0;
 const box = $('#lightbox');
 function renderGallery() {
@@ -286,6 +293,10 @@ function renderGallery() {
     img.alt = alt;
   }
   all('[data-photo]').forEach(button=>button.setAttribute('aria-pressed',String(items===exterior && Number(button.dataset.photo)===index)));
+  const finish = Object.keys(finishSets).find(name => finishSets[name] === items);
+  $('#gallery').dataset.source = finish ? 'finish' : 'turntable';
+  $('#gallery').dataset.finish = box.dataset.finish = finish || 'teal';
+  all('button[data-finish]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.finish === (finish || 'teal'))));
   const count = (index + 1) + ' / ' + items.length;
   $('#gallery-count').textContent = count;
   $('#light-caption').textContent = count + ' · ' + alt;
@@ -356,6 +367,16 @@ tabs.forEach((tab,i) => {
   };
 });
 selectTab(tabs[0]);
+all('button[data-finish]').forEach(button=>button.addEventListener('click',()=>{
+  const name = button.dataset.finish;
+  if (!finishSets[name]) return;
+  items = finishSets[name];
+  index = 0;
+  $('#gallery-title').textContent = finishNames[name] + ' finish.';
+  $('#gallery-description').textContent = 'A front three-quarter studio view of the ' + finishNames[name] + ' concept finish. Production finishes are not confirmed.';
+  $('#dimensions').hidden = true;
+  renderGallery();
+}));
 all('[data-photo]').forEach(button=>button.onclick=()=>{
   selectTab(tabs[0]);
   index=Number(button.dataset.photo);
@@ -364,7 +385,6 @@ all('[data-photo]').forEach(button=>button.onclick=()=>{
 }
 if ($('#gallery')) {
   const interactiveGallery = $('#gallery');
-  const finishButtons = all('[data-finish]');
   const xrayRange = $('#xray-range');
   const xrayValue = $('#xray-value');
   const featureCard = $('#feature-card');
@@ -382,15 +402,9 @@ if ($('#gallery')) {
     suspension: {
       kicker:'RIDE SYSTEM',
       title:'Suspension zone',
-      copy:'Explore the regenerative suspension principle on the Technology page.'
+      copy:'Explore the regenerative suspension principle on the Products page.'
     }
   };
-  function setFinish(button) {
-    finishButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    interactiveGallery.dataset.finish = button.dataset.finish;
-    $('#lightbox').dataset.finish = button.dataset.finish;
-  }
-  finishButtons.forEach(button => button.addEventListener('click', () => setFinish(button)));
   function renderXray() {
     const value = Number(xrayRange.value);
     interactiveGallery.style.setProperty('--xray-progress', value / 100);
