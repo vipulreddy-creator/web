@@ -279,9 +279,9 @@ const views = {
 };
 // Each concept finish has its own studio photograph; the turntable views exist in teal only.
 const finishSets = {
-  teal: [['assets/wren-finish-teal.webp','Wren concept in the Teal finish, front three-quarter studio view']],
-  silver: [['assets/wren-finish-silver.webp','Wren concept in the Silver finish, front three-quarter studio view']],
-  sunset: [['assets/wren-finish-sunset.webp','Wren concept in the Sunset orange finish, front three-quarter studio view']]
+  teal: [['wren-finish-teal.webp','Wren concept in the Teal finish, front three-quarter studio view']],
+  silver: [['wren-finish-silver.webp','Wren concept in the Silver finish, front three-quarter studio view']],
+  sunset: [['wren-finish-sunset.webp','Wren concept in the Sunset orange finish, front three-quarter studio view']]
 };
 const finishNames = {teal:'Teal',silver:'Silver',sunset:'Sunset'};
 let items = exterior, index = 0;
