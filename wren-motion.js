@@ -349,8 +349,9 @@
   /* ---------- Vehicle film: scroll position selects the displayed source frame ---------- */
   function scrollFilm() {
     const section = q('.scroll-film');
+    if (!section) return;
     const frame = q('[data-scroll-film]', section);
-    if (!section || !frame) return;
+    if (!frame) return;
     const meter = q('.scroll-film-meter', section);
     const count = Number.parseInt(frame.dataset.frameCount, 10);
     const prefix = frame.dataset.framePrefix;
