@@ -1,3 +1,5 @@
+> Historical project note: this document may describe an earlier version. For current setup, see [README](../../README.md).
+
 # Wren Electric website
 The homepage uses wren.css, wren.js and the supplied studio views and films in assets/.
 Run python build.py to package the static site in dist/. Hosted forms validate in demo mode.

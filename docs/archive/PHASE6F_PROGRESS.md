@@ -1,3 +1,5 @@
+> Historical project note: this document may describe an earlier version. For current setup, see [README](../../README.md).
+
 # Phase 6F Progress
 
 ## Scope

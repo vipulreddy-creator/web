@@ -1,3 +1,5 @@
+> Historical project note: this document may describe an earlier version. For current setup, see [README](../../README.md).
+
 # Wren website backend
 
 This repository is a static HTML/CSS/vanilla-JavaScript site. Its Python WSGI
