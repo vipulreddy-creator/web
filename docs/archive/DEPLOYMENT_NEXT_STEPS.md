@@ -1,3 +1,5 @@
+> Historical project note: this document may describe an earlier version. For current setup, see [README](../../README.md).
+
 # Wren website: enabling real requests
 
 The public pages and forms are implemented in this repository. The current
